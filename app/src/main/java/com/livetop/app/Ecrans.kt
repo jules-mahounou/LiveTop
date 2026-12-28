@@ -21,10 +21,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventTimeoutCancellationException
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.TextUnit
@@ -46,7 +48,7 @@ fun Accueil(avis: String, creer: () -> Unit, rejoindre: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Sphere(Famille.REPOS, 0, temps, Modifier.fillMaxWidth().weight(1f))
+            Sphere(Famille.REPOS, 0, temps, Modifier.fillMaxWidth().weight(1f), creuse = false)
             Text("LiveTop", fontSize = 52.sp, fontWeight = FontWeight.Bold, color = Color.White)
             Text(
                 "Le chef partage sa connexion.\nLes musiciens rejoignent son Wi-Fi.",
@@ -152,7 +154,8 @@ private fun MotAnime(mot: String, numero: Int, taille: TextUnit) = AnimatedConte
         texte,
         if (flou.value > 0.3f) Modifier.blur(flou.value.dp, BlurredEdgeTreatment.Unbounded) else Modifier,
         color = Color.White, fontSize = taille, lineHeight = taille * 1.15f,
-        fontWeight = FontWeight.Bold, textAlign = TextAlign.Center
+        fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
+        style = TextStyle(shadow = Shadow(Nuit.copy(alpha = 0.85f), blurRadius = 28f))
     )
 }
 

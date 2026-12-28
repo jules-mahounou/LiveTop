@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 val Nuit = Color(0xFF05070F)
 
@@ -121,9 +122,12 @@ fun Modifier.enfonce(appuye: Boolean): Modifier {
     return scale(echelle)
 }
 
-/** Sphère de points parcourue par une onde. Elle bondit à chaque nouveau signal ([numero]). */
+/**
+ * Sphère de points parcourue par une onde. Elle bondit à chaque nouveau signal ([numero]).
+ * [creuse] atténue le centre pour qu'un mot posé devant reste lisible.
+ */
 @Composable
-fun Sphere(famille: Famille, numero: Int, temps: State<Float>, modifier: Modifier) {
+fun Sphere(famille: Famille, numero: Int, temps: State<Float>, modifier: Modifier, creuse: Boolean = true) {
     val c = teintes(famille)
     val vive by animateColorAsState(c.vive, tween(250), label = "vive")
     val seconde by animateColorAsState(c.seconde, tween(250), label = "seconde")
@@ -149,14 +153,15 @@ fun Sphere(famille: Famille, numero: Int, temps: State<Float>, modifier: Modifie
                 val z = cos(lat) * cos(lon)
                 val devant = (z + 1f) / 2f
                 val eclat = ((onde + 1f) / 2f)
+                val dx = r * cos(lat) * sin(lon)
+                val dy = r * sin(lat)
+                val bord = ((sqrt(dx * dx + dy * dy) / rayon - 0.45f) / 0.45f).coerceIn(0f, 1f)
+                val voile = if (creuse) 0.15f + 0.85f * bord else 1f
                 drawCircle(
                     color = lerp(seconde, vive, eclat),
                     radius = rayon * (0.010f + 0.022f * devant * (0.5f + eclat)),
-                    center = Offset(
-                        center.x + r * cos(lat) * sin(lon),
-                        center.y + r * sin(lat)
-                    ),
-                    alpha = (0.10f + 0.90f * devant * devant * (0.35f + 0.65f * eclat)).coerceIn(0f, 1f)
+                    center = Offset(center.x + dx, center.y + dy),
+                    alpha = (voile * (0.10f + 0.90f * devant * (0.35f + 0.65f * eclat))).coerceIn(0f, 1f)
                 )
             }
         }
