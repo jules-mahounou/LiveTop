@@ -15,10 +15,13 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import kotlinx.coroutines.delay
 import java.io.IOException
 import java.net.Inet4Address
 import java.net.InetSocketAddress
@@ -39,6 +42,9 @@ class MainActivity : ComponentActivity() {
     private var signal by mutableStateOf("")
     private var decompte by mutableStateOf("")
     private var erreur by mutableStateOf("")
+    private var chargement by mutableStateOf(false)
+    private var progres by mutableFloatStateOf(0f)
+    private var motPret by mutableStateOf("")
     private var voixAbsente by mutableStateOf(false)
     private var numero by mutableIntStateOf(0)
     private var nombre by mutableIntStateOf(0)
@@ -55,12 +61,26 @@ class MainActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         volumeControlStream = AudioManager.STREAM_MUSIC
         maVoix = reglages.getBoolean("maVoix", true)
-        voix = Voix(this) { ok -> voixAbsente = !ok }
+        voix = Voix(
+            this,
+            surPret = { ok ->
+                voixAbsente = !ok
+                if (!ok) chargement = false
+            },
+            surProgres = { faits, total, mot ->
+                progres = faits.toFloat() / total
+                motPret = mot
+            }
+        )
+        chargement = !voix.complet
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(primary = teintes(Famille.REPOS).vive, background = Nuit, surface = Nuit)) {
                 Surface(Modifier.fillMaxSize()) {
                     when (ecran) {
-                        Ecran.ACCUEIL -> Accueil(avis(), ::creerScene, ::rejoindre)
+                        Ecran.ACCUEIL -> Crossfade(chargement, animationSpec = tween(500), label = "accueil") { enCours ->
+                            if (enCours) Chargement(progres, motPret) { chargement = false }
+                            else Accueil(avis(), ::creerScene, ::rejoindre)
+                        }
                         Ecran.CHEF -> EcranChef(
                             nombre, signal, numero, decompte, bloque, texteTempo(), maVoix,
                             envoyer = ::envoyer,
@@ -70,6 +90,11 @@ class MainActivity : ComponentActivity() {
                             quitter = { demandeQuitter = true }
                         )
                         Ecran.MUSICIEN -> EcranMusicien(connecte, signal, numero, decompte) { demandeQuitter = true }
+                    }
+                    if (chargement) LaunchedEffect(progres) {
+                        // Fini : on laisse voir le 100 %. Bloqué : on n'enferme personne ici.
+                        delay(if (progres >= 1f) 700L else 10_000L)
+                        chargement = false
                     }
                     BackHandler(enabled = ecran != Ecran.ACCUEIL) { demandeQuitter = true }
                     if (demandeQuitter) ConfirmerQuitter()

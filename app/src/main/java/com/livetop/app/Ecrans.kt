@@ -1,12 +1,15 @@
 package com.livetop.app
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -21,7 +24,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventTimeoutCancellationException
 import androidx.compose.ui.input.pointer.pointerInput
@@ -38,6 +45,47 @@ private const val APPUI_LONG_MS = 450L
 private const val DOUBLE_APPUI_MS = 250L
 
 private enum class Appui { COURT, LONG, ANNULE }
+
+/** Première ouverture : la sphère prend la couleur de chaque mot préparé pendant que l'anneau se remplit. */
+@Composable
+fun Chargement(progres: Float, mot: String, passer: () -> Unit) {
+    val temps = horloge()
+    val f = famille(mot)
+    val avance by animateFloatAsState(progres, tween(400), label = "progres")
+    val vive by animateColorAsState(teintes(f).vive, tween(400), label = "anneau")
+    Box(Modifier.fillMaxSize()) {
+        FondAnime(f, temps, 1f)
+        Column(
+            Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                Sphere(f, 0, temps, Modifier.fillMaxSize())
+                Canvas(Modifier.fillMaxSize()) {
+                    val r = size.minDimension * 0.46f
+                    val coin = Offset(center.x - r, center.y - r)
+                    val trait = Stroke(5.dp.toPx(), cap = StrokeCap.Round)
+                    drawArc(Color.White.copy(alpha = 0.12f), 0f, 360f, false, coin, Size(2 * r, 2 * r), style = trait)
+                    drawArc(vive, -90f, 360f * avance, false, coin, Size(2 * r, 2 * r), style = trait)
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("${(avance * 100).toInt()} %", color = Color.White, fontSize = 48.sp, fontWeight = FontWeight.Bold)
+                    Text(afficher(mot), color = Color.White.copy(alpha = 0.85f), fontSize = 18.sp)
+                }
+            }
+            Text(
+                if (progres >= 1f) "En scène !" else "LiveTop accorde ses voix…",
+                color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center
+            )
+            Text(
+                "Une seule fois, à la première ouverture.",
+                Modifier.padding(top = 8.dp, bottom = 20.dp),
+                color = Color.White.copy(alpha = 0.80f), fontSize = 16.sp, textAlign = TextAlign.Center
+            )
+            BoutonVerre("Passer", 17.sp, Modifier.width(140.dp).height(52.dp), action = passer)
+        }
+    }
+}
 
 @Composable
 fun Accueil(avis: String, creer: () -> Unit, rejoindre: () -> Unit) {

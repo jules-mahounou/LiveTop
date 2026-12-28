@@ -15,12 +15,20 @@ private const val PREPARATION = "prep:"
 
 /**
  * Tous les mots sont synthétisés d'avance puis gardés en mémoire : ils partent sans l'attente de la
- * synthèse vocale. Tant qu'un mot n'est pas prêt, la synthèse directe prend le relais.
+ * synthèse vocale. Ils restent sur le téléphone pour les ouvertures suivantes. Tant qu'un mot n'est pas prêt, la synthèse directe prend le relais.
  */
-class Voix(context: Context, private val surPret: (Boolean) -> Unit) {
+class Voix(
+    context: Context,
+    private val surPret: (Boolean) -> Unit,
+    private val surProgres: (faits: Int, total: Int, mot: String) -> Unit
+) {
     private val principal = Handler(Looper.getMainLooper())
-    private val dossier = File(context.cacheDir, "voix").apply { mkdirs() }
+    private val dossier = File(context.filesDir, "voix").apply { mkdirs() }
     private val mots = TOUS_LES_MOTS + listOf("3", "4")
+
+    /** Vrai si toutes les voix sont déjà sur le téléphone. */
+    val complet = mots.all { fichierPret(it).exists() }
+    private val impossibles = HashSet<String>()
     private val prets = HashMap<String, Int>()
     private val enChargement = HashMap<Int, String>()
     private var flux = 0
@@ -37,21 +45,37 @@ class Voix(context: Context, private val surPret: (Boolean) -> Unit) {
         ).build().apply {
             setOnLoadCompleteListener { _, id, etat ->
                 val mot = enChargement.remove(id)
-                if (etat == 0 && mot != null) prets[mot] = id
+                if (mot != null) {
+                    if (etat == 0) prets[mot] = id else impossibles += mot
+                    avancer(mot)
+                }
             }
         }
 
     private val tts = TextToSpeech(context) { etat -> principal.post { initialiser(etat) } }
 
+    init {
+        mots.filter { fichierPret(it).exists() }.forEach(::memoriser)
+    }
+
+    private fun avancer(mot: String) = surProgres(prets.size + impossibles.size, mots.size, mot)
+
+    private fun memoriser(mot: String) {
+        if (!ferme && mot !in prets && !enChargement.containsValue(mot))
+            enChargement[sons.load(fichierPret(mot).path, 1)] = mot
+    }
+
     private fun initialiser(etat: Int) {
         if (ferme) return
         disponible = etat == TextToSpeech.SUCCESS && tts.setLanguage(Locale.FRENCH) >= 0
-        surPret(disponible)
+        surPret(disponible || complet)
         if (!disponible) return
         tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(id: String) = Unit
             @Deprecated("Deprecated in Java")
-            override fun onError(id: String) = Unit
+            override fun onError(id: String) {
+                if (id.startsWith(PREPARATION)) renoncer(id.removePrefix(PREPARATION).toInt())
+            }
             override fun onDone(id: String) {
                 if (id.startsWith(PREPARATION)) charger(id.removePrefix(PREPARATION).toInt())
             }
@@ -60,24 +84,31 @@ class Voix(context: Context, private val surPret: (Boolean) -> Unit) {
     }
 
     private fun fichier(i: Int) = File(dossier, "$i.wav")
+    private fun fichierPret(mot: String) = File(dossier, "$mot.pret")
+
+    private fun renoncer(i: Int) {
+        principal.post {
+            if (!ferme && mots[i] !in prets && impossibles.add(mots[i])) avancer(mots[i])
+        }
+    }
 
     private fun preparer() {
         mots.forEachIndexed { i, mot ->
-            if (mot !in prets && !enChargement.containsValue(mot))
+            if (mot !in prets && mot !in impossibles && !enChargement.containsValue(mot))
                 tts.synthesizeToFile(mot, null, fichier(i), "$PREPARATION$i")
         }
     }
 
     private fun charger(i: Int) {
-        val coupe = File(dossier, "$i-pret.wav")
         try {
-            coupe.writeBytes(rogner(fichier(i).readBytes()) ?: return)
+            val coupe = rogner(fichier(i).readBytes()) ?: return renoncer(i)
+            // Écrit puis renommé : une fermeture en plein milieu ne laisse pas de fichier abîmé.
+            fichier(i).writeBytes(coupe)
+            if (!fichier(i).renameTo(fichierPret(mots[i]))) return renoncer(i)
         } catch (_: IOException) {
-            return
+            return renoncer(i)
         }
-        principal.post {
-            if (!ferme && mots[i] !in prets) enChargement[sons.load(coupe.path, 1)] = mots[i]
-        }
+        principal.post { memoriser(mots[i]) }
     }
 
     fun dire(mot: String) {

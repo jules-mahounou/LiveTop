@@ -21,6 +21,7 @@ class CapturesTest {
     private fun musicien(nom: String, signal: String, connecte: Boolean = true, decompte: String = "") =
         capturer(nom) { EcranMusicien(connecte, signal, 0, decompte) {} }
 
+    @Test fun chargement() = capturer("0-chargement") { Chargement(0.64f, gamme("Fa")) {} }
     @Test fun accueil() = capturer("1-accueil") { Accueil("", {}, {}) }
     @Test fun chef() = capturer("2-chef") { EcranChef(3, gamme("Si bémol"), 0, "", false, "Tempo : 96", true, { _, _ -> }, {}, {}, {}, {}) }
     @Test fun chefBloque() = capturer("3-chef-bloque") { EcranChef(3, BLOQUEZ, 0, "", true, "Tempo : tape 4×", false, { _, _ -> }, {}, {}, {}, {}) }
