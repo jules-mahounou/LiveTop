@@ -18,16 +18,17 @@ class CapturesTest {
             CompositionLocalProvider(LocalTempsFige provides 3f, content = contenu)
         }
 
-    private fun musicien(nom: String, signal: String, connecte: Boolean = true) =
-        capturer(nom) { EcranMusicien(connecte, signal, 0) {} }
+    private fun musicien(nom: String, signal: String, connecte: Boolean = true, decompte: String = "") =
+        capturer(nom) { EcranMusicien(connecte, signal, 0, decompte) {} }
 
     @Test fun accueil() = capturer("1-accueil") { Accueil("", {}, {}) }
-    @Test fun chef() = capturer("2-chef") { EcranChef(3, gamme("Si bémol"), 0, false, {}, {}, {}) }
-    @Test fun chefBloque() = capturer("3-chef-bloque") { EcranChef(3, BLOQUEZ, 0, true, {}, {}, {}) }
+    @Test fun chef() = capturer("2-chef") { EcranChef(3, gamme("Si bémol"), 0, "", false, "Tempo : 96", true, { _, _ -> }, {}, {}, {}, {}) }
+    @Test fun chefBloque() = capturer("3-chef-bloque") { EcranChef(3, BLOQUEZ, 0, "", true, "Tempo : tape 4×", false, { _, _ -> }, {}, {}, {}, {}) }
     @Test fun note() = musicien("4-note", "Fa dièse")
     @Test fun gammeSib() = musicien("5-gamme", gamme("Si bémol"))
     @Test fun nuance() = musicien("6-nuance", NUANCE)
     @Test fun bloquez() = musicien("7-bloquez", BLOQUEZ)
     @Test fun relance() = musicien("8-relance", RELANCE)
     @Test fun recherche() = musicien("9-recherche", "", connecte = false)
+    @Test fun decompte() = musicien("10-decompte", gamme("Fa"), decompte = "3")
 }

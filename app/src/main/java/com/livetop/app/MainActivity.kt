@@ -3,8 +3,13 @@ package com.livetop.app
 import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.wifi.WifiManager
+import android.os.Build
 import android.os.Bundle
-import android.speech.tts.TextToSpeech
+import android.os.Handler
+import android.os.Looper
+import android.os.VibrationEffect
+import android.os.Vibrator
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -18,23 +23,30 @@ import java.io.IOException
 import java.net.Inet4Address
 import java.net.InetSocketAddress
 import java.net.Socket
-import java.util.Locale
 
 private enum class Ecran { ACCUEIL, CHEF, MUSICIEN }
 
 class MainActivity : ComponentActivity() {
     private var chef: SceneChef? = null
     private var musicien: SceneMusicien? = null
-    private var tts: TextToSpeech? = null
+    private var verrouWifi: WifiManager.WifiLock? = null
+    private lateinit var voix: Voix
+    private val minuteur = Handler(Looper.getMainLooper())
+    private val tempoTape = TempoTape()
+    private val reglages by lazy { getSharedPreferences("reglages", MODE_PRIVATE) }
 
     private var ecran by mutableStateOf(Ecran.ACCUEIL)
     private var signal by mutableStateOf("")
+    private var decompte by mutableStateOf("")
     private var erreur by mutableStateOf("")
     private var voixAbsente by mutableStateOf(false)
     private var numero by mutableIntStateOf(0)
     private var nombre by mutableIntStateOf(0)
     private var connecte by mutableStateOf(false)
     private var bloque by mutableStateOf(false)
+    private var battement by mutableLongStateOf(0L)
+    private var frappes by mutableIntStateOf(0)
+    private var maVoix by mutableStateOf(true)
     private var demandeQuitter by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -42,27 +54,22 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         volumeControlStream = AudioManager.STREAM_MUSIC
-        tts = TextToSpeech(this) { etat ->
-            runOnUiThread {
-                val langue = if (etat == TextToSpeech.SUCCESS) tts?.setLanguage(Locale.FRENCH) else null
-                voixAbsente = langue == null || langue < 0
-            }
-        }
+        maVoix = reglages.getBoolean("maVoix", true)
+        voix = Voix(this) { ok -> voixAbsente = !ok }
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(primary = teintes(Famille.REPOS).vive, background = Nuit, surface = Nuit)) {
                 Surface(Modifier.fillMaxSize()) {
                     when (ecran) {
                         Ecran.ACCUEIL -> Accueil(avis(), ::creerScene, ::rejoindre)
                         Ecran.CHEF -> EcranChef(
-                            nombre, signal, numero, bloque,
+                            nombre, signal, numero, decompte, bloque, texteTempo(), maVoix,
                             envoyer = ::envoyer,
-                            basculerBlocage = {
-                                envoyer(if (bloque) RELANCE else BLOQUEZ)
-                                bloque = !bloque
-                            },
+                            taperTempo = ::taperTempo,
+                            effacerTempo = ::effacerTempo,
+                            basculerVoix = ::basculerVoix,
                             quitter = { demandeQuitter = true }
                         )
-                        Ecran.MUSICIEN -> EcranMusicien(connecte, signal, numero) { demandeQuitter = true }
+                        Ecran.MUSICIEN -> EcranMusicien(connecte, signal, numero, decompte) { demandeQuitter = true }
                     }
                     BackHandler(enabled = ecran != Ecran.ACCUEIL) { demandeQuitter = true }
                     if (demandeQuitter) ConfirmerQuitter()
@@ -73,11 +80,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         quitter()
-        tts?.shutdown()
+        voix.fermer()
         super.onDestroy()
     }
 
-    // ---------- Actions ----------
+    // ---------- Scène ----------
 
     private fun creerScene() {
         val scene = SceneChef { n -> runOnUiThread { nombre = n } }
@@ -109,34 +116,105 @@ class MainActivity : ComponentActivity() {
         else -> ""
     }
 
+    @Suppress("DEPRECATION")
     private fun preparer() {
         signal = ""
+        decompte = ""
         numero = 0
         erreur = ""
         nombre = 0
         connecte = false
         bloque = false
+        effacerTempo()
+        // Sans ce verrou, l'économie d'énergie du Wi-Fi peut retarder les signaux.
+        val mode = if (Build.VERSION.SDK_INT >= 29) WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+        else WifiManager.WIFI_MODE_FULL_HIGH_PERF
+        verrouWifi = applicationContext.getSystemService(WifiManager::class.java)
+            ?.createWifiLock(mode, "LiveTop:scene")?.apply { acquire() }
     }
 
     private fun quitter() {
+        minuteur.removeCallbacksAndMessages(null)
         chef?.fermer()
         chef = null
         musicien?.quitter()
         musicien = null
-        tts?.stop()
+        verrouWifi?.let { if (it.isHeld) it.release() }
+        verrouWifi = null
+        voix.taire()
         demandeQuitter = false
         ecran = Ecran.ACCUEIL
     }
 
-    private fun envoyer(s: String) {
+    // ---------- Signaux ----------
+
+    private fun envoyer(texte: String, appui: Long) {
+        val s = if (battement > 0 && seCompte(texte))
+            Signal(texte, instantDuChangement(appui, maintenant(), battement, texte), battement)
+        else Signal(texte)
         chef?.envoyer(s)
+        if (texte == BLOQUEZ) bloque = true
+        if (texte == RELANCE) bloque = false
         annoncer(s)
     }
 
-    private fun annoncer(s: String) {
-        signal = s
+    private val muet get() = ecran == Ecran.CHEF && !maVoix
+
+    private fun annoncer(s: Signal) {
+        // Une nuance ou une note pendant un compte à rebours ne l'annule pas ; un blocage, si.
+        if (s.changement > 0 || s.texte == BLOQUEZ) {
+            minuteur.removeCallbacksAndMessages(null)
+            decompte = ""
+        }
+        signal = s.texte
         numero++
-        tts?.speak(s, TextToSpeech.QUEUE_FLUSH, null, s)
+        if (muet) vibrer(60) else voix.dire(s.texte)
+        if (s.changement == 0L) return
+        for (temps in listOf(3, 4)) {
+            val instant = s.changement - (5 - temps) * s.battement
+            if (instant < maintenant() - 50) continue
+            minuteur.postAtTime({
+                signal = s.texte
+                decompte = "$temps"
+                numero++
+                if (muet) vibrer(30) else voix.compter(temps)
+            }, instant)
+        }
+        minuteur.postAtTime({
+            signal = s.texte
+            decompte = ""
+            numero++
+            if (muet) vibrer(120)
+        }, s.changement)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun vibrer(ms: Long) {
+        getSystemService(Vibrator::class.java)
+            ?.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE))
+    }
+
+    private fun taperTempo(instant: Long) {
+        tempoTape.taper(instant)?.let { battement = it }
+        frappes = tempoTape.compte
+    }
+
+    private fun effacerTempo() {
+        tempoTape.effacer()
+        frappes = 0
+        battement = 0
+    }
+
+    private fun texteTempo() = when {
+        frappes in 1 until TempoTape.MINIMUM -> "Tempo : tape encore ${TempoTape.MINIMUM - frappes}"
+        battement > 0 -> "Tempo : ${bpm(battement)}"
+        else -> "Tempo : tape 4×"
+    }
+
+    private fun basculerVoix() {
+        maVoix = !maVoix
+        if (!maVoix) voix.taire()
+        reglages.edit().putBoolean("maVoix", maVoix).apply()
     }
 
     /**

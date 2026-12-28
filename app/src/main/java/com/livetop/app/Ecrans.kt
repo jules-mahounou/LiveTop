@@ -32,6 +32,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.abs
 
 private const val APPUI_LONG_MS = 450L
 private const val DOUBLE_APPUI_MS = 250L
@@ -66,8 +67,10 @@ fun Accueil(avis: String, creer: () -> Unit, rejoindre: () -> Unit) {
 
 @Composable
 fun EcranChef(
-    nombre: Int, signal: String, numero: Int, bloque: Boolean,
-    envoyer: (String) -> Unit, basculerBlocage: () -> Unit, quitter: () -> Unit
+    nombre: Int, signal: String, numero: Int, decompte: String, bloque: Boolean,
+    tempo: String, maVoix: Boolean,
+    envoyer: (texte: String, appui: Long) -> Unit, taperTempo: (Long) -> Unit, effacerTempo: () -> Unit,
+    basculerVoix: () -> Unit, quitter: () -> Unit
 ) {
     val temps = horloge()
     val f = famille(signal)
@@ -78,9 +81,18 @@ fun EcranChef(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             BarreHaut(if (nombre == 0) "En attente des musiciens" else "$nombre connecté(s)", nombre > 0, quitter)
+            Row(Modifier.fillMaxWidth().height(54.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                val m = Modifier.weight(1f).fillMaxHeight()
+                BoutonTempo(tempo, m, taperTempo, effacerTempo)
+                BoutonVerre(
+                    if (maVoix) "Ma voix : oui" else "Ma voix : non", 17.sp, m,
+                    if (maVoix) teintes(Famille.REPOS).seconde else Color.White, if (maVoix) 0.35f else 0.10f, basculerVoix
+                )
+            }
             Box(Modifier.fillMaxWidth().weight(1.1f), contentAlignment = Alignment.Center) {
                 Sphere(f, numero, temps, Modifier.fillMaxSize())
-                MotAnime(if (signal.isEmpty()) "Prêt" else afficher(signal), numero, 36.sp)
+                if (decompte.isEmpty()) MotAnime(if (signal.isEmpty()) "Prêt" else afficher(signal), numero, 36.sp)
+                else MotAnime(decompte, numero, 72.sp)
             }
             for (ligne in LIGNES_NOTES) {
                 Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -89,18 +101,15 @@ fun EcranChef(
             }
             Row(Modifier.fillMaxWidth().weight(1.2f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 val m = Modifier.weight(1f).fillMaxHeight()
-                BoutonVerre("NUANCE", 25.sp, m, teintes(Famille.NUANCE).seconde, 0.50f) { envoyer(NUANCE) }
-                BoutonVerre(
-                    if (bloque) "RELANCER" else "BLOQUER", 25.sp, m,
-                    teintes(if (bloque) Famille.RELANCE else Famille.BLOCAGE).seconde, 0.52f, basculerBlocage
-                )
+                BoutonNuance(m, envoyer)
+                BoutonBlocage(bloque, m, envoyer)
             }
         }
     }
 }
 
 @Composable
-fun EcranMusicien(connecte: Boolean, signal: String, numero: Int, quitter: () -> Unit) {
+fun EcranMusicien(connecte: Boolean, signal: String, numero: Int, decompte: String, quitter: () -> Unit) {
     val temps = horloge()
     val f = if (connecte) famille(signal) else Famille.REPOS
     val fort = f == Famille.BLOCAGE || f == Famille.RELANCE
@@ -116,6 +125,10 @@ fun EcranMusicien(connecte: Boolean, signal: String, numero: Int, quitter: () ->
                         Modifier.verre(24.dp, Nuit, 0.45f).padding(24.dp),
                         color = Color.White, fontSize = 22.sp, textAlign = TextAlign.Center
                     )
+                    decompte.isNotEmpty() -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(afficher(signal), color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Bold)
+                        MotAnime(decompte, numero, 170.sp)
+                    }
                     signal.isEmpty() -> MotAnime("Prêt", numero, 64.sp)
                     else -> MotAnime(afficher(signal).replace(" ", "\n"), numero, 76.sp)
                 }
@@ -176,7 +189,7 @@ private fun BoutonVerre(
 
 /** 1 appui : note. 2 appuis : note altérée. Appui long : gamme. Appui puis appui long : gamme altérée. */
 @Composable
-private fun BoutonNote(note: String, modifier: Modifier, envoyer: (String) -> Unit) {
+private fun BoutonNote(note: String, modifier: Modifier, envoyer: (String, Long) -> Unit) {
     var appuye by remember { mutableStateOf(false) }
     val envoi by rememberUpdatedState(envoyer)
     Box(
@@ -184,21 +197,24 @@ private fun BoutonNote(note: String, modifier: Modifier, envoyer: (String) -> Un
             .pointerInput(note) {
                 awaitEachGesture {
                     try {
-                        awaitFirstDown().consume()
+                        val premier = awaitFirstDown()
+                        premier.consume()
+                        // Le temps musical est celui du premier contact, pas celui où le geste est reconnu.
+                        val instant = premier.uptimeMillis
                         appuye = true
                         when (typeAppui()) {
-                            Appui.LONG -> envoi(gamme(note))
+                            Appui.LONG -> envoi(gamme(note), instant)
                             Appui.COURT -> {
                                 appuye = false
                                 val second = withTimeoutOrNull(DOUBLE_APPUI_MS) { awaitFirstDown() }
                                 if (second == null) {
-                                    envoi(note)
+                                    envoi(note, instant)
                                 } else {
                                     second.consume()
                                     appuye = true
                                     when (typeAppui()) {
-                                        Appui.LONG -> envoi(gamme(alteree(note)))
-                                        Appui.COURT -> envoi(alteree(note))
+                                        Appui.LONG -> envoi(gamme(alteree(note)), instant)
+                                        Appui.COURT -> envoi(alteree(note), instant)
                                         Appui.ANNULE -> Unit
                                     }
                                 }
@@ -216,9 +232,112 @@ private fun BoutonNote(note: String, modifier: Modifier, envoyer: (String) -> Un
     ) { Text(note, color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold) }
 }
 
-private suspend fun AwaitPointerEventScope.typeAppui(): Appui =
+/** Glisser vers le haut : plus fort. Vers le bas : plus doux. Simple appui : nuance. */
+@Composable
+private fun BoutonNuance(modifier: Modifier, envoyer: (String, Long) -> Unit) {
+    var appuye by remember { mutableStateOf(false) }
+    val envoi by rememberUpdatedState(envoyer)
+    Column(
+        modifier
+            .pointerInput(Unit) {
+                val seuil = 28.dp.toPx()
+                awaitEachGesture {
+                    try {
+                        val premier = awaitFirstDown()
+                        premier.consume()
+                        appuye = true
+                        while (true) {
+                            val doigt = awaitPointerEvent().changes.firstOrNull { it.id == premier.id } ?: break
+                            doigt.consume()
+                            val course = doigt.position.y - premier.position.y
+                            if (abs(course) > seuil) {
+                                envoi(if (course < 0) PLUS_FORT else PLUS_DOUX, premier.uptimeMillis)
+                                break
+                            }
+                            if (!doigt.pressed) {
+                                envoi(NUANCE, premier.uptimeMillis)
+                                break
+                            }
+                        }
+                    } finally {
+                        appuye = false
+                    }
+                }
+            }
+            .enfonce(appuye)
+            .verre(26.dp, teintes(Famille.NUANCE).seconde, if (appuye) 0.70f else 0.50f)
+            .padding(vertical = 10.dp),
+        verticalArrangement = Arrangement.SpaceBetween,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text("▲ plus fort", color = Color.White, fontSize = 15.sp)
+        Text("NUANCE", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text("▼ plus doux", color = Color.White, fontSize = 15.sp)
+    }
+}
+
+/** Réagit dès le contact : couper ou relancer ne doit pas attendre que le doigt se lève. */
+@Composable
+private fun BoutonBlocage(bloque: Boolean, modifier: Modifier, envoyer: (String, Long) -> Unit) {
+    var appuye by remember { mutableStateOf(false) }
+    val signal by rememberUpdatedState(if (bloque) RELANCE else BLOQUEZ)
+    val envoi by rememberUpdatedState(envoyer)
+    Box(
+        modifier
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    try {
+                        val contact = awaitFirstDown()
+                        contact.consume()
+                        appuye = true
+                        envoi(signal, contact.uptimeMillis)
+                        waitForUpOrCancellation()
+                    } finally {
+                        appuye = false
+                    }
+                }
+            }
+            .enfonce(appuye)
+            .verre(26.dp, teintes(if (bloque) Famille.RELANCE else Famille.BLOCAGE).seconde, if (appuye) 0.72f else 0.52f),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            if (bloque) "RELANCER" else "BLOQUER",
+            color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold, maxLines = 1
+        )
+    }
+}
+
+/** Taper en rythme pour donner le tempo, appui long pour l'effacer. */
+@Composable
+private fun BoutonTempo(texte: String, modifier: Modifier, taper: (Long) -> Unit, effacer: () -> Unit) {
+    var appuye by remember { mutableStateOf(false) }
+    val surTape by rememberUpdatedState(taper)
+    val surEfface by rememberUpdatedState(effacer)
+    Box(
+        modifier
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    try {
+                        val contact = awaitFirstDown()
+                        contact.consume()
+                        appuye = true
+                        surTape(contact.uptimeMillis)
+                        if (typeAppui(700L) == Appui.LONG) surEfface()
+                    } finally {
+                        appuye = false
+                    }
+                }
+            }
+            .enfonce(appuye)
+            .verre(26.dp, if (appuye) teintes(Famille.GAMME).vive else Color.White, if (appuye) 0.5f else 0.10f),
+        contentAlignment = Alignment.Center
+    ) { Text(texte, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
+}
+
+private suspend fun AwaitPointerEventScope.typeAppui(duree: Long = APPUI_LONG_MS): Appui =
     try {
-        if (withTimeout(APPUI_LONG_MS) { waitForUpOrCancellation() } == null) Appui.ANNULE else Appui.COURT
+        if (withTimeout(duree) { waitForUpOrCancellation() } == null) Appui.ANNULE else Appui.COURT
     } catch (_: PointerEventTimeoutCancellationException) {
         Appui.LONG
     }

@@ -11,11 +11,30 @@ import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 const val PORT = 5050
-private const val PING = "."
+private const val PING = "P"
+private const val SIGNAL = "S"
 private const val SILENCE_MAX_MS = 6000
 
 private fun Socket.ecrire(ligne: String) {
     getOutputStream().write("$ligne\n".toByteArray())
+}
+
+// Chef vers musicien : "P;heure" ou "S;heure;changement;battement;texte". Réponse au ping : "P".
+private fun coder(s: Signal) = "$SIGNAL;${maintenant()};${s.changement};${s.battement};${s.texte}"
+
+/**
+ * Traduit l'heure du chef en heure locale. Chaque message porte son heure d'envoi : le plus petit
+ * écart observé est celui du message le moins retardé par le Wi-Fi, donc le plus fiable.
+ */
+internal class HeureDuChef {
+    private val ecarts = ArrayDeque<Long>()
+
+    fun noter(envoye: Long, recu: Long) {
+        ecarts.addLast(recu - envoye)
+        if (ecarts.size > 20) ecarts.removeFirst()
+    }
+
+    fun enLocal(instant: Long) = instant + ecarts.min()
 }
 
 /** Téléphone du chef : accepte les musiciens et leur envoie les signaux. */
@@ -28,7 +47,7 @@ class SceneChef(private val port: Int = PORT, private val surNombre: (Int) -> Un
     fun ouvrir() {
         serveur.reuseAddress = true
         serveur.bind(InetSocketAddress(port))
-        envoi.scheduleWithFixedDelay({ diffuser(PING) }, 1500, 1500, TimeUnit.MILLISECONDS)
+        envoi.scheduleWithFixedDelay({ diffuser { "$PING;${maintenant()}" } }, 1500, 1500, TimeUnit.MILLISECONDS)
         thread(isDaemon = true) {
             try {
                 while (true) accueillir(serveur.accept())
@@ -57,17 +76,17 @@ class SceneChef(private val port: Int = PORT, private val surNombre: (Int) -> Un
         if (serveur.isClosed) s.close()
     }
 
-    fun envoyer(signal: String) {
+    fun envoyer(signal: Signal) {
         try {
-            envoi.execute { diffuser(signal) }
+            envoi.execute { diffuser { coder(signal) } }
         } catch (_: RejectedExecutionException) {
         }
     }
 
-    private fun diffuser(ligne: String) {
+    private fun diffuser(ligne: () -> String) {
         for (s in musiciens) {
             try {
-                s.ecrire(ligne)
+                s.ecrire(ligne())
             } catch (_: IOException) {
                 s.close()
             }
@@ -85,7 +104,7 @@ class SceneChef(private val port: Int = PORT, private val surNombre: (Int) -> Un
 class SceneMusicien(
     private val connecter: () -> Socket,
     private val surEtat: (connecte: Boolean) -> Unit,
-    private val surSignal: (String) -> Unit
+    private val surSignal: (Signal) -> Unit
 ) {
     @Volatile private var actif = true
     @Volatile private var socket: Socket? = null
@@ -100,8 +119,23 @@ class SceneMusicien(
                         s.tcpNoDelay = true
                         s.soTimeout = SILENCE_MAX_MS
                         surEtat(true)
-                        s.getInputStream().bufferedReader().forEachLine {
-                            if (it == PING) s.ecrire(PING) else if (actif) surSignal(it)
+                        val heure = HeureDuChef()
+                        s.getInputStream().bufferedReader().forEachLine { ligne ->
+                            val recu = maintenant()
+                            val m = ligne.split(";", limit = 5)
+                            val envoye = m.getOrNull(1)?.toLongOrNull() ?: return@forEachLine
+                            heure.noter(envoye, recu)
+                            if (m[0] == PING) s.ecrire(PING)
+                            else if (m[0] == SIGNAL && m.size == 5 && actif) {
+                                val changement = m[2].toLongOrNull() ?: 0
+                                surSignal(
+                                    Signal(
+                                        m[4],
+                                        if (changement == 0L) 0 else heure.enLocal(changement),
+                                        m[3].toLongOrNull() ?: 0
+                                    )
+                                )
+                            }
                         }
                     }
                 } catch (_: IOException) {
