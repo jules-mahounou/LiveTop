@@ -17,3 +17,14 @@ fun gamme(note: String) = "Gamme $note"
 
 /** Le signal est envoyé tel qu'il est prononcé ; à l'écran on utilise les symboles. */
 fun afficher(signal: String) = signal.replace(" dièse", "♯").replace(" bémol", "♭")
+
+enum class Famille { REPOS, NOTE, GAMME, NUANCE, BLOCAGE, RELANCE }
+
+fun famille(signal: String) = when {
+    signal.isEmpty() -> Famille.REPOS
+    signal == NUANCE -> Famille.NUANCE
+    signal == BLOQUEZ -> Famille.BLOCAGE
+    signal == RELANCE -> Famille.RELANCE
+    signal.startsWith("Gamme ") -> Famille.GAMME
+    else -> Famille.NOTE
+}

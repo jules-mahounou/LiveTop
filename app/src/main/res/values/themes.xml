@@ -2,5 +2,5 @@
     <style name="Theme.LiveTop" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/fond</item>
     </style>
-    <color name="fond">#121212</color>
+    <color name="fond">#05070F</color>
 </resources>
