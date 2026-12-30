@@ -25,6 +25,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -45,6 +46,8 @@ fun teintes(f: Famille) = when (f) {
     Famille.NUANCE -> Teintes(Color(0xFFFFB13B), Color(0xFFFF6A2B))
     Famille.BLOCAGE -> Teintes(Color(0xFFFF3B4E), Color(0xFFC4002F))
     Famille.RELANCE -> Teintes(Color(0xFFA6F03C), Color(0xFF17B65A))
+    Famille.STRUCTURE -> Teintes(Color(0xFF2FE6D0), Color(0xFF0E8FA8))
+    Famille.MOT -> Teintes(Color(0xFFE8ECFF), Color(0xFF7C8BC9))
 }
 
 /** Temps figé pour les captures d'écran des tests. */
@@ -165,5 +168,22 @@ fun Sphere(famille: Famille, numero: Int, temps: State<Float>, modifier: Modifie
                 )
             }
         }
+    }
+}
+
+/** L'écran s'éclaire sur chaque temps, plus fort sur le 1. */
+@Composable
+fun Pulsation(etat: EtatScene, temps: State<Float>) {
+    if (etat.battement <= 0 || etat.phase == 0L) return
+    Canvas(Modifier.fillMaxSize()) {
+        temps.value // redessine à chaque image
+        val ecoule = maintenant() - etat.phase
+        val reste = 1f - ecoule.mod(etat.battement).toFloat() / etat.battement
+        val premier = ecoule.floorDiv(etat.battement).mod(etat.mesure) == 0
+        val epaisseur = (if (premier) 14.dp else 7.dp).toPx()
+        drawRect(
+            Color.White.copy(alpha = (if (premier) 0.9f else 0.5f) * reste * reste),
+            style = Stroke(epaisseur)
+        )
     }
 }

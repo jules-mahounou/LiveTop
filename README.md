@@ -2,10 +2,14 @@
 
 Signaux entre musiciens sur scène, sans internet. Le chef appuie, chacun entend le mot dans son écouteur et le voit en grand.
 
-## Utilisation
+## Démarrer
 
 1. Le chef active son partage de connexion (Wi-Fi), ouvre LiveTop et touche « Créer la scène ».
-2. Les musiciens se connectent à ce Wi-Fi, puis touchent « Rejoindre ».
+2. Les musiciens se connectent à ce Wi-Fi, touchent « Rejoindre » et choisissent leur rôle.
+
+Tous les téléphones doivent avoir la même version.
+
+## Côté chef
 
 | Geste sur une note | Signal |
 |---|---|
@@ -14,13 +18,15 @@ Signaux entre musiciens sur scène, sans internet. Le chef appuie, chacun entend
 | appui long | gamme de la note |
 | 1 appui puis appui long | gamme en ♯ ou ♭ |
 
-En bas : **Nuance** (glisser vers le haut : plus fort, vers le bas : plus doux) et **Bloquer**, qui devient **Relancer**.
+- **Tempo** : taper au moins 4 fois en rythme, en commençant sur le 1. Ensuite, appuyer sur le 1 : gammes, structure et relance sont annoncées, puis les deux derniers temps sont comptés, et tout le monde change sur le 1. Appui long pour effacer.
+- **Viser un rôle** : toucher « Basse », puis une nuance, une note ou un mot. La cible ne sert qu'une fois. Les gammes, la structure, Bloquer et Relancer vont toujours à tous. Viser « Guitare » puis Solo annonce « Solo guitare » à tout le groupe.
+- **Nuance** : glisser vers le haut (plus fort) ou vers le bas (plus doux).
+- **Mots** : appui long pour retirer un mot.
+- **Voix du groupe** : les enregistrements sont copiés tout seuls sur les téléphones des musiciens.
 
-**Tempo** : taper au moins 4 fois en rythme. Ensuite, appuyer sur le 1 : les gammes et la relance sont annoncées, puis « 3, 4 », et tout le monde change sur le 1. Mesures à 4 temps. Appui long pour effacer le tempo.
+## Si le téléphone du chef s'éteint
 
-**Ma voix : non** remplace la voix par des vibrations sur le téléphone du chef.
-
-Tous les téléphones doivent avoir la même version.
+Un musicien active son propre partage de connexion, puis touche « Reprendre la scène ». S'il a donné à son partage le même nom et le même mot de passe que celui du chef, les autres peuvent le rejoindre sans rien toucher.
 
 ## APK
 

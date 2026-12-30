@@ -48,3 +48,18 @@ fun rogner(fichier: ByteArray): ByteArray? {
     }
     return null
 }
+
+/**
+ * Prépare une prise micro : garde la partie parlée et la monte à pleine puissance.
+ * Null si on n'entend rien.
+ */
+fun nettoyerPrise(pcm: ShortArray, frequence: Int): ByteArray? {
+    val crete = pcm.maxOfOrNull { abs(it.toInt()) } ?: return null
+    if (crete < 1000) return null
+    val seuil = maxOf(500, crete / 10)
+    val marge = frequence / 50
+    val debut = (pcm.indexOfFirst { abs(it.toInt()) > seuil } - marge / 4).coerceAtLeast(0)
+    val fin = (pcm.indexOfLast { abs(it.toInt()) > seuil } + 4 * marge).coerceAtMost(pcm.size)
+    val gain = 30_000f / crete
+    return wav(ShortArray(fin - debut) { (pcm[debut + it] * gain).toInt().toShort() }, frequence)
+}
