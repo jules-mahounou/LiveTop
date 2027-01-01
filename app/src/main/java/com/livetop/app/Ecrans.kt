@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -41,13 +42,15 @@ fun Chargement(progres: Float, mot: String, passer: () -> Unit) {
     val f = famille(mot)
     val avance by animateFloatAsState(progres, tween(400), label = "progres")
     val vive by animateColorAsState(teintes(f).vive, tween(400), label = "anneau")
+    Box(Modifier.fillMaxSize()) {
+    FondAnime(f, temps, 1f)
     Column(
-        Modifier.fillMaxSize().background(Fond).cadre().padding(24.dp),
+        Modifier.fillMaxSize().cadre().padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-            Sphere(f, 0, temps, Modifier.size(240.dp))
-            Canvas(Modifier.size(240.dp)) {
+            Sphere(f, 0, temps, Modifier.size(300.dp))
+            Canvas(Modifier.size(300.dp)) {
                 val r = size.minDimension * 0.47f
                 val coin = Offset(center.x - r, center.y - r)
                 val trait = Stroke(3.dp.toPx(), cap = StrokeCap.Round)
@@ -60,24 +63,25 @@ fun Chargement(progres: Float, mot: String, passer: () -> Unit) {
         Spacer(Modifier.height(12.dp))
         Lien("Passer", action = passer)
     }
+    }
 }
 
 @Composable
 fun Accueil(avis: String, creer: () -> Unit, rejoindre: () -> Unit, preparer: () -> Unit) {
     val temps = horloge()
     Box(Modifier.fillMaxSize()) {
-        FondAnime(Famille.REPOS, temps, 0.35f)
+        FondAnime(Famille.REPOS, temps, 1f)
         Column(
             Modifier.fillMaxSize().cadre().padding(32.dp, 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Spacer(Modifier.weight(1f))
-            Sphere(Famille.REPOS, 0, temps, Modifier.size(170.dp), creuse = false)
+            Sphere(Famille.REPOS, 0, temps, Modifier.size(270.dp), creuse = false)
             Text("LiveTop", fontSize = 32.sp, fontWeight = FontWeight.Medium, color = Color.White)
             Spacer(Modifier.weight(1f))
             if (avis.isNotEmpty()) Text(avis, color = teintes(Famille.NUANCE).vive, fontSize = 14.sp, textAlign = TextAlign.Center)
-            BoutonVerre("Créer la scène", 17.sp, Modifier.fillMaxWidth().height(52.dp), Bleu, 1f, action = creer)
+            BoutonVerre("Créer la scène", 17.sp, Modifier.fillMaxWidth().height(52.dp), Bleu, 0.60f, action = creer)
             BoutonVerre("Rejoindre", 17.sp, Modifier.fillMaxWidth().height(52.dp), action = rejoindre)
             Lien("Préparer le concert", action = preparer)
         }
@@ -85,11 +89,8 @@ fun Accueil(avis: String, creer: () -> Unit, rejoindre: () -> Unit, preparer: ()
 }
 
 @Composable
-fun ChoixRole(dernier: String?, choisir: (String) -> Unit, retour: () -> Unit) = Column(
-    Modifier.fillMaxSize().background(Fond).cadre().padding(horizontal = 12.dp)
-) {
-    Barre("Ton rôle", retour)
-    for (role in ROLES) {
+fun ChoixRole(dernier: String?, choisir: (String) -> Unit, retour: () -> Unit) = Panneau("Ton rôle", retour) {
+    Liste { items(ROLES) { role ->
         Row(
             Modifier.fillMaxWidth().height(54.dp).clickable { choisir(role) }.padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -98,7 +99,7 @@ fun ChoixRole(dernier: String?, choisir: (String) -> Unit, retour: () -> Unit) =
             if (role == dernier) Text("✓", color = Bleu, fontSize = 18.sp)
         }
         Trait()
-    }
+    } }
 }
 
 @Composable
@@ -144,7 +145,7 @@ fun EcranChef(v: VueChef, a: ActionsChef, pageInitiale: Int = 0) {
     val alerte = v.roles.firstOrNull { it.reponse == REP_PROBLEME } ?: v.roles.firstOrNull { it.reponse == REP_ENTENDS_PAS }
     val presents = v.roles.sumOf { it.nombre }
     Box(Modifier.fillMaxSize()) {
-        FondAnime(f, temps, 0.35f)
+        FondAnime(f, temps, 0.95f)
         Pulsation(v.etat, temps)
         Column(
             Modifier.fillMaxSize().cadre().padding(16.dp, 4.dp, 16.dp, 16.dp),
@@ -174,13 +175,13 @@ fun EcranChef(v: VueChef, a: ActionsChef, pageInitiale: Int = 0) {
                 BoutonTempo(v.tempo, Modifier.width(92.dp).height(40.dp), a::taperTempo, a::effacerTempo)
                 if (v.suivant != null) Icone("›", 30.sp, action = a::morceauSuivant)
             }
-            Column(
-                Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                if (v.decompte.isNotEmpty()) MotAnime(v.decompte, v.numero, 84.sp)
-                else if (v.signal.isNotEmpty()) MotAnime(afficher(v.signal), v.numero, 38.sp)
-                if (v.destinataire != null) Text(v.destinataire, color = Gris, fontSize = 15.sp)
+            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                Sphere(f, v.numero, temps, Modifier.fillMaxSize(), creuse = v.signal.isNotEmpty())
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (v.decompte.isNotEmpty()) MotAnime(v.decompte, v.numero, 84.sp)
+                    else if (v.signal.isNotEmpty()) MotAnime(afficher(v.signal), v.numero, 36.sp)
+                    if (v.destinataire != null) Text(v.destinataire, color = Color.White, fontSize = 15.sp)
+                }
             }
             if (v.roles.isNotEmpty()) Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -195,7 +196,7 @@ fun EcranChef(v: VueChef, a: ActionsChef, pageInitiale: Int = 0) {
                 BoutonNuance(m, a::envoyer)
                 BoutonSignal(
                     if (v.bloque) "Relancer" else "Bloquer", 17.sp, m,
-                    teintes(if (v.bloque) Famille.RELANCE else Famille.BLOCAGE).seconde, 0.85f, auContact = true
+                    teintes(if (v.bloque) Famille.RELANCE else Famille.BLOCAGE).seconde, 0.65f, auContact = true
                 ) { a.envoyer(if (v.bloque) RELANCE else BLOQUEZ, it) }
             }
         }
@@ -228,7 +229,7 @@ private fun PuceRole(texte: String, reponse: String?, choisi: Boolean, action: (
         else -> null
     }
     Row(
-        Modifier.height(38.dp).aplat(19.dp, if (choisi) Bleu else Color.White, if (choisi) 0.30f else 0f)
+        Modifier.height(38.dp).aplat(19.dp, if (choisi) Bleu else Color.White, if (choisi) 0.45f else 0f)
             .clickable(onClick = action).padding(horizontal = 13.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -273,7 +274,7 @@ private fun Pages(v: VueChef, a: ActionsChef, pageInitiale: Int) = Column(
                 ) {
                     for (partie in ligne) BoutonSignal(
                         if (partie == SOLO && v.cible != null) soloDe(v.cible) else partie, 16.sp,
-                        Modifier.weight(1f).fillMaxHeight(), Color.White, 0.07f
+                        Modifier.weight(1f).fillMaxHeight(), Color.White, 0.10f
                     ) { a.envoyer(partie, it) }
                 }
             }
@@ -283,7 +284,7 @@ private fun Pages(v: VueChef, a: ActionsChef, pageInitiale: Int) = Column(
             ) {
                 items(v.mots) { mot ->
                     BoutonSignal(
-                        mot, tailleMot(mot), Modifier.fillMaxWidth().height(58.dp), Color.White, 0.07f,
+                        mot, tailleMot(mot), Modifier.fillMaxWidth().height(58.dp), Color.White, 0.10f,
                         surLong = { a.retirerMot(mot) }
                     ) { a.envoyer(mot, it) }
                 }
@@ -304,7 +305,8 @@ fun EcranMusicien(
     val f = if (connecte) famille(signal) else Famille.REPOS
     val fort = f == Famille.BLOCAGE || f == Famille.RELANCE
     Box(Modifier.fillMaxSize()) {
-        FondAnime(f, temps, if (fort) 1.5f else 0.5f)
+        FondAnime(f, temps, if (fort) 1.6f else 1f)
+        Sphere(f, numero, temps, Modifier.fillMaxSize())
         if (connecte) Pulsation(etat, temps)
         Column(
             Modifier.fillMaxSize().cadre().padding(16.dp, 4.dp, 16.dp, 16.dp),

@@ -127,7 +127,7 @@ fun PanneauEcoute(
         Aide("Ajoute la chanson d'origine pour trouver la gamme, le tempo et la structure. Elle reste sur ton téléphone.")
         BoutonVerre(
             if (v.import) "Import en cours…" else "Choisir un fichier", 17.sp,
-            Modifier.fillMaxWidth().padding(12.dp).height(52.dp), Bleu, 1f
+            Modifier.fillMaxWidth().padding(12.dp).height(52.dp), Bleu, 0.60f
         ) { if (!v.import) choisir() }
         return@Panneau
     }
@@ -162,7 +162,7 @@ fun PanneauEcoute(
         horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally)
     ) {
         Lien("−5 s") { sauter(position() - 5000) }
-        BoutonVerre(if (!v.pret) "…" else if (v.enLecture) "❚❚" else "▶", 20.sp, Modifier.size(60.dp), Bleu, 1f, 30.dp, basculer)
+        BoutonVerre(if (!v.pret) "…" else if (v.enLecture) "❚❚" else "▶", 20.sp, Modifier.size(60.dp), Bleu, 0.65f, 30.dp, basculer)
         Lien("+5 s") { sauter(position() + 5000) }
     }
     Liste {

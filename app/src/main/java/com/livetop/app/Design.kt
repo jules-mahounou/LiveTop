@@ -8,6 +8,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -89,7 +90,7 @@ fun FondAnime(famille: Famille, temps: State<Float>, force: Float) {
     val intensite by animateFloatAsState(force, tween(350), label = "force")
     Canvas(Modifier.fillMaxSize()) {
         val t = temps.value
-        drawRect(Fond)
+        drawRect(Nuit)
         fun lueur(couleur: Color, x: Float, y: Float, rayon: Float, a: Float) {
             val centre = Offset(size.width * x, size.height * y)
             val r = size.height * rayon
@@ -109,12 +110,20 @@ fun FondAnime(famille: Famille, temps: State<Float>, force: Float) {
 }
 
 val Fond = Color(0xFF0E1116)
-val Gris = Color(0xFF9AA4B2)
+val Gris = Color(0xFFB4BED0)
 val Bleu = Color(0xFF4C8DFF)
 
-/** Aplat simple, sans bordure ni reflet. */
+/** Verre plat : voile translucide uni et liseré fin qui accroche la lumière. */
 fun Modifier.aplat(rayon: Dp, teinte: Color = Color.White, force: Float = 0.07f): Modifier =
-    clip(RoundedCornerShape(rayon)).background(teinte.copy(alpha = force.coerceIn(0f, 1f)))
+    clip(RoundedCornerShape(rayon)).background(teinte.copy(alpha = force.coerceIn(0f, 1f))).then(
+        if (force == 0f || rayon < 8.dp) Modifier else Modifier.border(
+            1.dp,
+            Brush.linearGradient(
+                listOf(Color.White.copy(alpha = 0.34f), Color.White.copy(alpha = 0.05f), Color.White.copy(alpha = 0.14f))
+            ),
+            RoundedCornerShape(rayon)
+        )
+    )
 
 @Composable
 fun Modifier.enfonce(appuye: Boolean): Modifier {

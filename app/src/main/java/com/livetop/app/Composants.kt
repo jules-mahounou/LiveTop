@@ -95,7 +95,7 @@ fun MotAnime(mot: String, numero: Int, taille: TextUnit) = AnimatedContent(
 @Composable
 fun BoutonVerre(
     texte: String, taille: TextUnit, modifier: Modifier,
-    teinte: Color = Color.White, force: Float = 0.07f, rayon: Dp = 14.dp, action: () -> Unit
+    teinte: Color = Color.White, force: Float = 0.10f, rayon: Dp = 14.dp, action: () -> Unit
 ) {
     val source = remember { MutableInteractionSource() }
     val appuye by source.collectIsPressedAsState()
@@ -228,7 +228,7 @@ fun BoutonNote(note: String, modifier: Modifier, envoyer: (String, Long) -> Unit
                 }
             }
             .enfonce(appuye)
-            .aplat(14.dp, if (appuye) teintes(Famille.NOTE).vive else Color.White, if (appuye) 0.5f else 0.07f),
+            .aplat(14.dp, if (appuye) teintes(Famille.NOTE).vive else Color.White, if (appuye) 0.5f else 0.10f),
         contentAlignment = Alignment.Center
     ) { Text(note, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Medium) }
 }
@@ -266,14 +266,14 @@ fun BoutonNuance(modifier: Modifier, envoyer: (String, Long) -> Unit) {
                 }
             }
             .enfonce(appuye)
-            .aplat(14.dp, teintes(Famille.NUANCE).seconde, if (appuye) 0.50f else 0.22f)
+            .aplat(14.dp, teintes(Famille.NUANCE).seconde, if (appuye) 0.70f else 0.42f)
             .padding(vertical = 8.dp),
         verticalArrangement = Arrangement.SpaceBetween,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text("▲", color = teintes(Famille.NUANCE).vive, fontSize = 11.sp, lineHeight = 13.sp)
+        Text("▲", color = Color.White, fontSize = 11.sp, lineHeight = 13.sp)
         Text("Nuance", color = Color.White, fontSize = 17.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-        Text("▼", color = teintes(Famille.NUANCE).vive, fontSize = 11.sp, lineHeight = 13.sp)
+        Text("▼", color = Color.White, fontSize = 11.sp, lineHeight = 13.sp)
     }
 }
 
@@ -299,7 +299,7 @@ fun BoutonTempo(texte: String, modifier: Modifier, taper: (Long) -> Unit, efface
                 }
             }
             .enfonce(appuye)
-            .aplat(14.dp, if (appuye) teintes(Famille.GAMME).vive else Color.White, if (appuye) 0.5f else 0.07f),
+            .aplat(14.dp, if (appuye) teintes(Famille.GAMME).vive else Color.White, if (appuye) 0.5f else 0.10f),
         contentAlignment = Alignment.Center
     ) { Text(texte, color = Color.White, fontSize = 15.sp, maxLines = 1) }
 }

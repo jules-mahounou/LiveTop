@@ -1,7 +1,6 @@
 package com.livetop.app
 
 import android.view.KeyEvent
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -35,11 +34,12 @@ enum class ActionPedale(val nom: String, val parDefaut: Int = 0) {
 }
 
 @Composable
-fun Panneau(titre: String, retour: () -> Unit, contenu: @Composable ColumnScope.() -> Unit) = Column(
-    Modifier.fillMaxSize().background(Fond).cadre().padding(horizontal = 12.dp)
-) {
-    Barre(titre, retour)
-    contenu()
+fun Panneau(titre: String, retour: () -> Unit, contenu: @Composable ColumnScope.() -> Unit) = Box(Modifier.fillMaxSize()) {
+    FondAnime(Famille.REPOS, horloge(), 0.75f)
+    Column(Modifier.fillMaxSize().cadre().padding(12.dp, 0.dp, 12.dp, 12.dp)) {
+        Barre(titre, retour)
+        contenu()
+    }
 }
 
 /** Ligne de liste classique. */
@@ -73,7 +73,7 @@ fun ColumnScope.Liste(
     etat: LazyListState = rememberLazyListState(),
     contenu: LazyListScope.() -> Unit
 ) = LazyColumn(
-    Modifier.weight(1f).fonduSousEnTete { etat.canScrollBackward }, etat, content = contenu
+    Modifier.weight(1f, fill = false).aplat(22.dp, force = 0.08f).fonduSousEnTete { etat.canScrollBackward }, etat, content = contenu
 )
 
 @Composable
