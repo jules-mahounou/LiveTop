@@ -4,8 +4,11 @@ import android.view.KeyEvent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
@@ -36,7 +39,7 @@ fun Panneau(titre: String, retour: () -> Unit, contenu: @Composable ColumnScope.
     Box(Modifier.fillMaxSize()) {
         FondAnime(Famille.REPOS, temps, 0.6f)
         Column(
-            Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp),
+            Modifier.fillMaxSize().cadre().padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Barre(titre, teintes(Famille.REPOS).vive, "Retour", retour)
@@ -44,6 +47,16 @@ fun Panneau(titre: String, retour: () -> Unit, contenu: @Composable ColumnScope.
         }
     }
 }
+
+/** Liste qui défile sous l'en-tête fixe du panneau. */
+@Composable
+fun ColumnScope.Liste(
+    verticalArrangement: Arrangement.Vertical, etat: LazyListState = rememberLazyListState(),
+    contenu: LazyListScope.() -> Unit
+) = LazyColumn(
+    Modifier.weight(1f).fonduSousEnTete { etat.canScrollBackward }, etat,
+    verticalArrangement = verticalArrangement, content = contenu
+)
 
 @Composable
 fun Aide(texte: String) =
@@ -60,7 +73,7 @@ fun PanneauMorceaux(
     var edite by remember { mutableStateOf<Int?>(null) }
     Panneau("Morceaux", retour) {
         Aide(if (surScene) "Touche un morceau pour le lancer chez tout le monde." else "Touche un morceau pour le modifier, ♫ pour travailler avec l'audio d'origine.")
-        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Liste(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             itemsIndexed(morceaux) { i, m ->
                 Row(
                     Modifier.fillMaxWidth()
@@ -174,7 +187,7 @@ fun PanneauReglages(
     basculerVoix: () -> Unit, basculerBattement: () -> Unit, apprendre: (ActionPedale?) -> Unit,
     ouvrirMorceaux: () -> Unit, ouvrirVoix: () -> Unit, retour: () -> Unit
 ) = Panneau("Préparer le concert", retour) {
-    LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Liste(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 val m = Modifier.weight(1f).height(72.dp)
@@ -239,11 +252,12 @@ private fun Bascule(titre: String, detail: String, actif: Boolean, action: () ->
 @Composable
 fun PanneauVoix(
     mots: List<String>, enregistres: Set<String>, enCours: String?, avis: String,
-    debut: (String) -> Unit, fin: () -> Unit, ecouter: (String) -> Unit, effacer: (String) -> Unit, retour: () -> Unit
+    debut: (String) -> Unit, fin: () -> Unit, ecouter: (String) -> Unit, effacer: (String) -> Unit, retour: () -> Unit,
+    etat: LazyListState = rememberLazyListState()
 ) = Panneau("Voix du groupe", retour) {
     Aide("Maintiens « Parler », dis le mot dans ta langue, puis relâche. Les musiciens le recevront tout seuls. Sans enregistrement, la voix du téléphone reste.")
     if (avis.isNotEmpty()) Text(avis, Modifier.padding(horizontal = 6.dp), color = teintes(Famille.NUANCE).vive, fontSize = 15.sp)
-    LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Liste(verticalArrangement = Arrangement.spacedBy(8.dp), etat) {
         items(mots, key = { it }) { mot ->
             Row(
                 Modifier.fillMaxWidth().verre(18.dp).padding(8.dp),

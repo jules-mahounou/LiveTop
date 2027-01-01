@@ -46,6 +46,9 @@ class CapturesTest {
     @Test fun relance() = musicien("11-relance", RELANCE)
     @Test fun recherche() = musicien("12-recherche", "", connecte = false)
     @Test fun liste() = capturer("13-morceaux") { PanneauMorceaux(morceaux, morceaux[0], true, {}, {}, {}, {}) }
+    @Test fun voixDefilee() = capturer("19-voix-defilee") {
+        PanneauVoix(MOTS_DE_BASE, setOf(NUANCE), null, "", {}, {}, {}, {}, {}, androidx.compose.foundation.lazy.LazyListState(9, 60))
+    }
     @Test fun listePreparation() = capturer("16-morceaux-preparation") { PanneauMorceaux(morceaux, null, false, {}, {}, {}, {}) }
     @Test fun ecoute() = capturer("17-ecoute") {
         PanneauEcoute(VueEcoute(morceaux[0], pret = true, vitesse = 0.75f, duree = 245_000), { 46_000 }, {}, {}, {}, {}, {}, {}, {})

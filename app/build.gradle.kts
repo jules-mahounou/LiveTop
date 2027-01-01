@@ -11,8 +11,8 @@ android {
         applicationId = "com.livetop.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "2.1"
+        versionCode = 7
+        versionName = "2.1.1"
     }
     signingConfigs {
         getByName("debug") {

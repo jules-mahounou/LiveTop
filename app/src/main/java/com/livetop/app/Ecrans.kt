@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -38,7 +39,7 @@ fun Chargement(progres: Float, mot: String, passer: () -> Unit) {
     Box(Modifier.fillMaxSize()) {
         FondAnime(f, temps, 1f)
         Column(
-            Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
+            Modifier.fillMaxSize().cadre().padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
@@ -75,7 +76,7 @@ fun Accueil(avis: String, creer: () -> Unit, rejoindre: () -> Unit, preparer: ()
     Box(Modifier.fillMaxSize()) {
         FondAnime(Famille.REPOS, temps, 1f)
         Column(
-            Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
+            Modifier.fillMaxSize().cadre().padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -99,7 +100,7 @@ fun ChoixRole(dernier: String?, choisir: (String) -> Unit, retour: () -> Unit) {
     Box(Modifier.fillMaxSize()) {
         FondAnime(Famille.STRUCTURE, temps, 0.9f)
         Column(
-            Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp),
+            Modifier.fillMaxSize().cadre().padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Barre("Ton rôle", teintes(Famille.STRUCTURE).vive, "Retour", retour)
@@ -162,7 +163,7 @@ fun EcranChef(v: VueChef, a: ActionsChef, pageInitiale: Int = 0) {
         FondAnime(f, temps, 0.9f)
         Pulsation(v.etat, temps)
         Column(
-            Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp),
+            Modifier.fillMaxSize().cadre().padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Barre(
@@ -260,6 +261,7 @@ private fun Pages(v: VueChef, a: ActionsChef, pageInitiale: Int, modifier: Modif
 ) {
     val page = rememberPagerState(pageInitiale) { 3 }
     val defilement = rememberCoroutineScope()
+    val grille = rememberLazyGridState()
     Row(Modifier.fillMaxWidth().height(36.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf("Notes", "Structure", "Mots").forEachIndexed { i, nom ->
             val ici = page.currentPage == i
@@ -287,7 +289,7 @@ private fun Pages(v: VueChef, a: ActionsChef, pageInitiale: Int, modifier: Modif
                 }
             }
             else -> LazyVerticalGrid(
-                GridCells.Fixed(3), Modifier.fillMaxSize(),
+                GridCells.Fixed(3), Modifier.fillMaxSize().fonduSousEnTete { grille.canScrollBackward }, grille,
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(v.mots) { mot ->
@@ -316,7 +318,7 @@ fun EcranMusicien(
         FondAnime(f, temps, if (fort) 1.7f else 1f)
         Sphere(f, numero, temps, Modifier.fillMaxSize())
         if (connecte) Pulsation(etat, temps)
-        Column(Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp)) {
+        Column(Modifier.fillMaxSize().cadre().padding(12.dp)) {
             Barre(
                 if (connecte) "$role · connecté" else "Recherche de la scène…",
                 teintes(if (connecte) Famille.RELANCE else Famille.NUANCE).vive, "Quitter", quitter

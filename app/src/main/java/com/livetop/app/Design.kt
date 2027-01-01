@@ -9,7 +9,12 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -21,11 +26,15 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -187,3 +196,24 @@ fun Pulsation(etat: EtatScene, temps: State<Float>) {
         )
     }
 }
+
+/**
+ * Garde le contenu hors des barres d'Android. Certains téléphones n'annoncent pas la hauteur de la barre
+ * du haut : on lui réserve donc toujours une place minimale.
+ */
+@Composable
+fun Modifier.cadre(): Modifier {
+    val haut = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
+    return safeDrawingPadding().padding(top = (28.dp - haut).coerceAtLeast(0.dp))
+}
+
+/** Une liste qui défile s'efface sous l'en-tête au lieu d'être coupée net. */
+fun Modifier.fonduSousEnTete(defile: () -> Boolean): Modifier = this
+    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        if (defile()) drawRect(
+            Brush.verticalGradient(listOf(Color.Transparent, Color.Black), endY = 28.dp.toPx()),
+            blendMode = BlendMode.DstIn
+        )
+    }

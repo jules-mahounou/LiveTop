@@ -4,7 +4,6 @@ import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.media.PlaybackParams
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -169,7 +168,7 @@ fun PanneauEcoute(
         )
         Text(minutes(v.duree), Modifier.width(44.dp), color = Color.White, fontSize = 14.sp, textAlign = TextAlign.End)
     }
-    LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Liste(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (x in listOf(0.5f, 0.75f, 1f)) BoutonVerre(
