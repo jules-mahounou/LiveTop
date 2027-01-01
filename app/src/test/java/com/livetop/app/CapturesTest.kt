@@ -17,7 +17,7 @@ class CapturesTest {
     private fun capturer(nom: String, contenu: @Composable () -> Unit) =
         captureRoboImage("build/captures/$nom.png") {
             CompositionLocalProvider(LocalTempsFige provides 3f) {
-                androidx.compose.material3.MaterialTheme(androidx.compose.material3.darkColorScheme(primary = Bleu), content = contenu)
+                androidx.compose.material3.MaterialTheme(androidx.compose.material3.darkColorScheme(primary = Bleu, onPrimary = androidx.compose.ui.graphics.Color.White), content = contenu)
             }
         }
 

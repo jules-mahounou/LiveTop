@@ -183,9 +183,9 @@ fun BoutonMaintenu(texte: String, modifier: Modifier, teinte: Color, debut: () -
                 }
             }
             .enfonce(appuye)
-            .aplat(22.dp, teinte, if (appuye) 1f else 0.25f),
+            .aplat(22.dp, teinte, if (appuye) 1f else 0f),
         contentAlignment = Alignment.Center
-    ) { Text(texte, color = Color.White, fontSize = 14.sp) }
+    ) { Text(texte, color = if (appuye) Color.White else teinte, fontSize = 20.sp) }
 }
 
 /** 1 appui : note. 2 appuis : note altérée. Appui long : gamme. Appui puis appui long : gamme altérée. */
@@ -271,9 +271,9 @@ fun BoutonNuance(modifier: Modifier, envoyer: (String, Long) -> Unit) {
         verticalArrangement = Arrangement.SpaceBetween,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text("▲", color = teintes(Famille.NUANCE).vive, fontSize = 11.sp)
-        Text("Nuance", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-        Text("▼", color = teintes(Famille.NUANCE).vive, fontSize = 11.sp)
+        Text("▲", color = teintes(Famille.NUANCE).vive, fontSize = 11.sp, lineHeight = 13.sp)
+        Text("Nuance", color = Color.White, fontSize = 17.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+        Text("▼", color = teintes(Famille.NUANCE).vive, fontSize = 11.sp, lineHeight = 13.sp)
     }
 }
 

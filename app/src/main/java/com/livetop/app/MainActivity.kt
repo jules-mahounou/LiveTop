@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import kotlinx.coroutines.delay
 import java.io.File
 import java.io.IOException
@@ -136,7 +137,7 @@ class MainActivity : ComponentActivity(), ActionsChef {
         chargement = !voix.complet
         utiliserMesAffaires()
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme(primary = Bleu, background = Fond, surface = Fond)) {
+            MaterialTheme(colorScheme = darkColorScheme(primary = Bleu, onPrimary = Color.White, background = Fond, surface = Fond)) {
                 Surface(Modifier.fillMaxSize()) {
                     if (panneau == null) Scene() else Panneaux()
                     if (chargement) LaunchedEffect(progres) {

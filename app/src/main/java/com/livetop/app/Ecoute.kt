@@ -181,7 +181,7 @@ fun PanneauEcoute(
         }
         item {
             val d = m.demiTons
-            Ligne("Transposer", "Change l'audio et la gamme") {
+            Ligne("Transposer") {
                 PlusMoins(
                     if (d > 0) "+$d" else if (d < 0) "−${-d}" else "0",
                     { if (d > -6) changer(m.copy(demiTons = d - 1, gamme = transposer(m.gamme, -1))) },
@@ -237,7 +237,7 @@ private fun TempoDuMorceau(m: Morceau, vitesse: Float, changer: (Morceau) -> Uni
             m.bpm > 0 -> "${m.bpm} BPM"
             else -> "Tape ici"
         },
-        Modifier.width(112.dp).height(42.dp),
+        Modifier.padding(end = 8.dp).width(104.dp).height(40.dp),
         taper = { instant ->
             // À 75 %, le temps tapé est plus long que dans l'original : on corrige.
             val battement = tape.taper(instant)

@@ -195,8 +195,8 @@ fun PanneauReglages(
     Liste {
         item { Ligne("Morceaux", action = ouvrirMorceaux) { Text("›", Modifier.padding(end = 12.dp), color = Gris, fontSize = 22.sp) } }
         item { Ligne("Voix du groupe", action = ouvrirVoix) { Text("›", Modifier.padding(end = 12.dp), color = Gris, fontSize = 22.sp) } }
-        item { Ligne("M'annoncer les mots", if (maVoix) "" else "Ton téléphone vibre", action = basculerVoix) { Switch(maVoix, { basculerVoix() }) } }
-        item { Ligne("Battement visuel", action = basculerBattement) { Switch(battementVisuel, { basculerBattement() }) } }
+        item { Ligne("M'annoncer les mots", if (maVoix) "" else "Ton téléphone vibre", action = basculerVoix) { Switch(maVoix, { basculerVoix() }, Modifier.padding(end = 8.dp)) } }
+        item { Ligne("Battement visuel", action = basculerBattement) { Switch(battementVisuel, { basculerBattement() }, Modifier.padding(end = 8.dp)) } }
         item { Section("Pédale Bluetooth") }
         items(ActionPedale.entries) { a ->
             val attente = apprentissage == a
