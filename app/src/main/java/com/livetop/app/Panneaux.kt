@@ -85,7 +85,7 @@ fun Aide(texte: String) =
 @Composable
 fun PanneauMorceaux(
     morceaux: List<Morceau>, enCours: Morceau?, surScene: Boolean,
-    lancer: (Morceau) -> Unit, changer: (List<Morceau>) -> Unit, ecouter: (Int) -> Unit, retour: () -> Unit
+    lancer: (Morceau) -> Unit, changer: (List<Morceau>) -> Unit, ouvrir: (Int) -> Unit, retour: () -> Unit
 ) {
     // Indice modifié, -1 pour un nouveau morceau.
     var edite by remember { mutableStateOf<Int?>(null) }
@@ -94,16 +94,19 @@ fun PanneauMorceaux(
             itemsIndexed(morceaux) { i, m ->
                 Ligne(
                     m.titre, m.resume, if (m == enCours) Bleu else Color.White,
-                    action = { if (surScene) lancer(m) else edite = i }
-                ) {
-                    if (surScene) Icone("✎", 18.sp, Gris) { edite = i }
-                    else Icone("♫", 20.sp, if (m.audio.isEmpty()) Gris else Bleu) { ecouter(i) }
-                }
+                    action = { if (surScene) lancer(m) else ouvrir(i) }
+                ) { if (surScene) Icone("✎", 18.sp, Gris) { edite = i } else Valeur("›") }
             }
             item { Ligne("+ Ajouter", couleur = Bleu, action = { edite = -1 }) }
         }
     }
-    edite?.let { i ->
+    if (edite == -1 && !surScene) {
+        FicheTitre("", { titre ->
+            edite = null
+            changer(morceaux + Morceau(titre))
+            ouvrir(morceaux.size)
+        }) { edite = null }
+    } else edite?.let { i ->
         FicheMorceau(
             morceaux.getOrNull(i),
             garder = { m ->
@@ -169,6 +172,18 @@ private fun FicheMorceau(m: Morceau?, garder: (Morceau) -> Unit, supprimer: () -
 }
 
 @Composable
+fun FicheTitre(ancien: String, garder: (String) -> Unit, fermer: () -> Unit) {
+    var titre by remember { mutableStateOf(ancien) }
+    AlertDialog(
+        onDismissRequest = fermer,
+        title = { Text("Titre du morceau") },
+        text = { OutlinedTextField(titre, { titre = it.take(60) }, singleLine = true) },
+        confirmButton = { TextButton({ garder(titre.trim()) }, enabled = titre.isNotBlank()) { Text("OK") } },
+        dismissButton = { TextButton(fermer) { Text("Annuler") } }
+    )
+}
+
+@Composable
 fun FicheMot(garder: (String) -> Unit, fermer: () -> Unit) {
     var mot by remember { mutableStateOf("") }
     AlertDialog(
@@ -190,13 +205,25 @@ fun FicheMot(garder: (String) -> Unit, fermer: () -> Unit) {
 fun PanneauReglages(
     maVoix: Boolean, battementVisuel: Boolean, touches: Map<ActionPedale, Int>, apprentissage: ActionPedale?,
     basculerVoix: () -> Unit, basculerBattement: () -> Unit, apprendre: (ActionPedale?) -> Unit,
-    ouvrirMorceaux: () -> Unit, ouvrirVoix: () -> Unit, retour: () -> Unit
+    ouvrirMorceaux: () -> Unit, ouvrirVoix: () -> Unit, retour: () -> Unit,
+    separation: Boolean = false, basculerSeparation: () -> Unit = {}, avis: String = "",
+    sauvegarder: (() -> Unit)? = null, restaurer: () -> Unit = {}
 ) = Panneau("Préparer le concert", retour) {
+    if (avis.isNotEmpty()) Aide(avis)
     Liste {
         item { Ligne("Morceaux", action = ouvrirMorceaux) { Text("›", Modifier.padding(end = 12.dp), color = Gris, fontSize = 22.sp) } }
         item { Ligne("Voix du groupe", action = ouvrirVoix) { Text("›", Modifier.padding(end = 12.dp), color = Gris, fontSize = 22.sp) } }
         item { Ligne("M'annoncer les mots", if (maVoix) "" else "Ton téléphone vibre", action = basculerVoix) { Switch(maVoix, { basculerVoix() }, Modifier.padding(end = 8.dp)) } }
         item { Ligne("Battement visuel", action = basculerBattement) { Switch(battementVisuel, { basculerBattement() }, Modifier.padding(end = 8.dp)) } }
+        item {
+            Ligne("Piste à gauche, voix à droite", "Le public n'entend pas les annonces", action = basculerSeparation) {
+                Switch(separation, { basculerSeparation() }, Modifier.padding(end = 8.dp))
+            }
+        }
+        if (sauvegarder != null) {
+            item { Ligne("Sauvegarder", action = sauvegarder) { Valeur("›") } }
+            item { Ligne("Restaurer", action = restaurer) { Valeur("›") } }
+        }
         item { Section("Pédale Bluetooth") }
         items(ActionPedale.entries) { a ->
             val attente = apprentissage == a

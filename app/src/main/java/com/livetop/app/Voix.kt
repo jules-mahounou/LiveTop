@@ -3,6 +3,7 @@ package com.livetop.app
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.SoundPool
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
@@ -35,6 +36,10 @@ class Voix(
     private val enChargement = HashMap<Int, (reussi: Boolean) -> Unit>()
     private val attendus = HashSet<String>()
     private var flux = 0
+
+    /** Annonces à droite seulement, quand la piste de scène joue à gauche. */
+    var aDroite = false
+    private val gauche get() = if (aDroite) 0f else 1f
     private var disponible = false
     private var ferme = false
 
@@ -138,18 +143,19 @@ class Voix(
     fun dire(mot: String) {
         taire()
         val son = enregistres[mot] ?: prets[mot]
-        if (son != null) flux = sons.play(son, 1f, 1f, 1, 0, 1f) else direct(mot)
+        if (son != null) flux = sons.play(son, gauche, 1f, 1, 0, 1f) else direct(mot)
     }
 
     /** Ne coupe pas le mot en cours. */
     fun compter(temps: Int) {
         val son = enregistres["$temps"] ?: prets["$temps"]
-        if (son != null) sons.play(son, 1f, 1f, 2, 0, 1f) else direct("$temps")
+        if (son != null) sons.play(son, gauche, 1f, 2, 0, 1f) else direct("$temps")
     }
 
     private fun direct(mot: String) {
         if (!disponible) return
-        tts.speak(mot, TextToSpeech.QUEUE_FLUSH, null, "direct")
+        val options = Bundle().apply { if (aDroite) putFloat(TextToSpeech.Engine.KEY_PARAM_PAN, 1f) }
+        tts.speak(mot, TextToSpeech.QUEUE_FLUSH, options, "direct")
         // Parler vide la file d'attente : on y remet les mots qui manquent.
         preparer()
     }

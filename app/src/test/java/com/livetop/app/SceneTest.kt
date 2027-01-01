@@ -161,4 +161,35 @@ class SceneTest {
         assertEquals(Famille.MOT, famille("On rallonge"))
         assertEquals(MOTS_DE_BASE.size, MOTS_DE_BASE.toSet().size)
     }
+
+    @Test
+    fun accordsTransposes() {
+        assertEquals("Fa", transposerAccord("C", 5, false))
+        assertEquals("F/A", transposerAccord("C/E", 5, true))
+        assertEquals("Solm7", transposerAccord("Lam7", -2, false))
+        assertEquals("Si♭maj7", transposerAccord("Bbmaj7", 0, false))
+        assertEquals("Sol♯", transposerAccord("G#", 0, false))
+        assertEquals("Bonjour", transposerAccord("Bonjour", 3, false))
+    }
+
+    @Test
+    fun parolesLues() {
+        val l = lireParoles("[Refrain]\nDo      Sol7\nChantez tous\n[C]Al[G]lons\nLa la la\nAm | F\n{soc}")
+        assertEquals("Refrain", l[0].partie)
+        assertEquals(LigneTexte("Chantez tous", listOf(0 to "Do", 8 to "Sol7")), l[1])
+        assertEquals(LigneTexte("Allons", listOf(0 to "C", 2 to "G")), l[2])
+        assertEquals(LigneTexte("La la la"), l[3])
+        assertEquals(listOf(0 to "Am", 5 to "F"), l[4].accords)
+        assertEquals("Refrain", l[5].partie)
+        assertEquals(listOf(listOf("C" to "Al", "G" to "lons")), l[2].mots())
+        assertEquals("Do", gammeDevinee("[C]Salut"))
+        assertEquals("Si bémol", gammeDevinee("Bb  F\nSalut à tous"))
+        assertEquals("", gammeDevinee("Sans accords"))
+    }
+
+    @Test
+    fun qrCodeDuWifi() {
+        assertEquals("WIFI:T:WPA;S:Mon\\;tel;P:a\\:b\\\\cdefg;;", Wifi("Mon;tel", "a:b\\cdefg").enQr)
+        assertEquals("WIFI:T:nopass;S:Libre;;", Wifi("Libre", "").enQr)
+    }
 }

@@ -121,7 +121,11 @@ data class VueChef(
     val morceau: Morceau? = null,
     val suivant: Morceau? = null,
     val mots: List<String> = emptyList(),
-    val etat: EtatScene = EtatScene()
+    val etat: EtatScene = EtatScene(),
+    val attente: Boolean = false,
+    val vue: ReglageVue = ReglageVue(),
+    val pisteEnLecture: Boolean = false,
+    val wifi: Wifi? = null
 )
 
 interface ActionsChef {
@@ -135,6 +139,9 @@ interface ActionsChef {
     fun ouvrirReglages() {}
     fun ajouterMot() {}
     fun retirerMot(mot: String) {}
+    fun basculerPiste() {}
+    fun changerVue(vue: ReglageVue) {}
+    fun garderWifi(wifi: Wifi) {}
     fun quitter() {}
 }
 
@@ -144,6 +151,8 @@ fun EcranChef(v: VueChef, a: ActionsChef, pageInitiale: Int = 0) {
     val f = famille(v.signal)
     val alerte = v.roles.firstOrNull { it.reponse == REP_PROBLEME } ?: v.roles.firstOrNull { it.reponse == REP_ENTENDS_PAS }
     val presents = v.roles.sumOf { it.nombre }
+    var qr by remember { mutableStateOf(false) }
+    if (qr) DialogueQr(v.wifi, a::garderWifi) { qr = false }
     Box(Modifier.fillMaxSize()) {
         FondAnime(f, temps, 0.95f)
         Pulsation(v.etat, temps)
@@ -162,7 +171,7 @@ fun EcranChef(v: VueChef, a: ActionsChef, pageInitiale: Int = 0) {
                     presents == 0 -> Gris
                     else -> teintes(Famille.RELANCE).vive
                 }
-            ) { MenuChef(v, a) }
+            ) { MenuChef(v, a) { qr = true } }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).clickable(onClick = a::ouvrirMorceaux).padding(6.dp, 4.dp)) {
                     Text(
@@ -172,15 +181,27 @@ fun EcranChef(v: VueChef, a: ActionsChef, pageInitiale: Int = 0) {
                     val gamme = v.morceau?.gamme ?: ""
                     if (gamme.isNotEmpty()) Text(afficher(gamme), color = Gris, fontSize = 14.sp)
                 }
+                if (v.morceau != null && v.morceau.piste.isNotEmpty())
+                    Icone(if (v.pisteEnLecture) "❚❚" else "▶", 17.sp, teintes(Famille.RELANCE).vive, a::basculerPiste)
                 BoutonTempo(v.tempo, Modifier.width(92.dp).height(40.dp), a::taperTempo, a::effacerTempo)
                 if (v.suivant != null) Icone("›", 30.sp, action = a::morceauSuivant)
             }
+            val texte = v.vue.affichage != Affichage.SIGNAUX && !v.morceau?.paroles.isNullOrBlank()
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                Sphere(f, v.numero, temps, Modifier.fillMaxSize(), creuse = v.signal.isNotEmpty())
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Sphere(f, v.numero, temps, Modifier.fillMaxSize(), creuse = texte || v.signal.isNotEmpty())
+                if (texte && v.morceau != null) {
+                    // Le chef lit ses accords en jouant : le signal reste petit, en bas.
+                    TexteMorceau(v.morceau, v.vue, v.signal, v.numero, v.attente, Modifier.fillMaxSize())
+                    if (signalVisible(v.signal, v.numero, v.attente)) Box(
+                        Modifier.align(Alignment.BottomCenter).aplat(14.dp, Nuit, 0.85f).padding(16.dp, 6.dp)
+                    ) { MotAnime(v.decompte.ifEmpty { afficher(v.signal) }, v.numero, 24.sp) }
+                } else Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     if (v.decompte.isNotEmpty()) MotAnime(v.decompte, v.numero, 84.sp)
                     else if (v.signal.isNotEmpty()) MotAnime(afficher(v.signal), v.numero, 36.sp)
                     if (v.destinataire != null) Text(v.destinataire, color = Color.White, fontSize = 15.sp)
+                }
+                if (v.roles.isEmpty()) Box(Modifier.align(Alignment.BottomCenter)) {
+                    Lien("QR code pour rejoindre", Color.White) { qr = true }
                 }
             }
             if (v.roles.isNotEmpty()) Row(
@@ -204,8 +225,10 @@ fun EcranChef(v: VueChef, a: ActionsChef, pageInitiale: Int = 0) {
 }
 
 @Composable
-private fun MenuChef(v: VueChef, a: ActionsChef) = Box {
+private fun MenuChef(v: VueChef, a: ActionsChef, qr: () -> Unit) = Box {
     var ouvert by remember { mutableStateOf(false) }
+    var affichage by remember { mutableStateOf(false) }
+    if (affichage) DialogueAffichage(v.vue, a::changerVue) { affichage = false }
     Icone("⋮", 24.sp) { ouvert = true }
     DropdownMenu(ouvert, { ouvert = false }) {
         @Composable
@@ -214,6 +237,8 @@ private fun MenuChef(v: VueChef, a: ActionsChef) = Box {
             action()
         })
         Choix("Morceaux", a::ouvrirMorceaux)
+        Choix("Affichage") { affichage = true }
+        Choix("QR code", qr)
         Choix("Mesure : ${v.mesure} temps", a::changerMesure)
         Choix("Réglages", a::ouvrirReglages)
         Choix("Quitter", a::quitter)
@@ -299,7 +324,8 @@ private fun Pages(v: VueChef, a: ActionsChef, pageInitiale: Int) = Column(
 @Composable
 fun EcranMusicien(
     connecte: Boolean, role: String, signal: String, numero: Int, decompte: String, etat: EtatScene,
-    structure: String, maReponse: String?, repondre: (String) -> Unit, reprendre: () -> Unit, quitter: () -> Unit
+    morceau: Morceau?, attente: Boolean, vue: ReglageVue, changerVue: (ReglageVue) -> Unit,
+    maReponse: String?, repondre: (String) -> Unit, reprendre: () -> Unit, quitter: () -> Unit
 ) {
     val temps = horloge()
     val f = if (connecte) famille(signal) else Famille.REPOS
@@ -314,19 +340,24 @@ fun EcranMusicien(
         ) {
             Barre(
                 if (connecte) role else "Recherche…", point = if (connecte) teintes(Famille.RELANCE).vive else Gris
-            ) { Icone("✕", 18.sp, action = quitter) }
+            ) { MenuMusicien(vue, changerVue, quitter) }
             if (connecte && etat.morceau.isNotEmpty()) {
                 Text(
                     etat.morceau, color = Color.White, fontSize = 16.sp, textAlign = TextAlign.Center,
                     maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
-                if (structure.isNotEmpty()) Text(
+                val structure = remember(morceau) { morceau?.structure ?: "" }
+                if (structure.isNotEmpty() && vue.affichage == Affichage.SIGNAUX) Text(
                     structure, color = Color.White.copy(alpha = 0.75f), fontSize = 14.sp,
                     textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis
                 )
             }
-            Column(
-                Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.Center,
+            val texte = connecte && vue.affichage != Affichage.SIGNAUX && !morceau?.paroles.isNullOrBlank()
+            Box(Modifier.fillMaxWidth().weight(1f).padding(vertical = 8.dp)) {
+                if (texte && morceau != null) TexteMorceau(morceau, vue, signal, numero, attente, Modifier.fillMaxSize())
+                if (!texte || signalVisible(signal, numero, attente)) Column(
+                    Modifier.fillMaxSize().then(if (texte) Modifier.aplat(22.dp, Nuit, 0.80f) else Modifier),
+                    verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 when {
@@ -347,6 +378,7 @@ fun EcranMusicien(
                     }
                 }
             }
+            }
             if (connecte) Row(Modifier.fillMaxWidth().height(52.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 @Composable
                 fun Reponse(texte: String, r: String, famille: Famille, poids: Float) = BoutonVerre(
@@ -358,5 +390,17 @@ fun EcranMusicien(
                 Reponse("Problème", REP_PROBLEME, Famille.BLOCAGE, 1f)
             }
         }
+    }
+}
+
+@Composable
+private fun MenuMusicien(vue: ReglageVue, changerVue: (ReglageVue) -> Unit, quitter: () -> Unit) = Box {
+    var ouvert by remember { mutableStateOf(false) }
+    var affichage by remember { mutableStateOf(false) }
+    if (affichage) DialogueAffichage(vue, changerVue) { affichage = false }
+    Icone("⋮", 24.sp) { ouvert = true }
+    DropdownMenu(ouvert, { ouvert = false }) {
+        DropdownMenuItem({ Text("Affichage", fontSize = 16.sp) }, { ouvert = false; affichage = true })
+        DropdownMenuItem({ Text("Quitter", fontSize = 16.sp) }, { ouvert = false; quitter() })
     }
 }

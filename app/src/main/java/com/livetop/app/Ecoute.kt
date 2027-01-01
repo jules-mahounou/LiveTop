@@ -5,8 +5,10 @@ import android.media.MediaPlayer
 import android.media.PlaybackParams
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -22,6 +24,13 @@ import kotlin.math.pow
 class Lecteur {
     private var lecteur: MediaPlayer? = null
     private var demiTons = 0
+
+    /** Ne joue qu'à gauche, pour laisser la droite aux annonces. */
+    var aGauche = false
+        set(valeur) {
+            field = valeur
+            lecteur?.setVolume(1f, if (valeur) 0f else 1f)
+        }
 
     var pret by mutableStateOf(false)
         private set
@@ -47,6 +56,7 @@ class Lecteur {
         )
         l.setOnPreparedListener {
             duree = l.duration.coerceAtLeast(0)
+            l.setVolume(1f, if (aGauche) 0f else 1f)
             pret = true
         }
         l.setOnCompletionListener { enLecture = false }
@@ -116,21 +126,36 @@ data class VueEcoute(
     val duree: Int = 0, val import: Boolean = false, val avis: String = ""
 )
 
+interface ActionsMorceau {
+    fun changer(m: Morceau) {}
+    fun choisirAudio() {}
+    fun retirerAudio() {}
+    fun choisirPiste() {}
+    fun retirerPiste() {}
+    fun basculer() {}
+    fun aller(ms: Int) {}
+    fun vitesse(v: Float) {}
+    fun ouvrirParoles() {}
+    fun monter() {}
+    fun supprimer() {}
+    fun retour() {}
+}
+
+/** Tout ce qui concerne un morceau. Le lecteur n'apparaît que s'il y a une chanson d'origine. */
 @Composable
-fun PanneauEcoute(
-    v: VueEcoute, position: () -> Int, changer: (Morceau) -> Unit, choisir: () -> Unit, retirer: () -> Unit,
-    basculer: () -> Unit, aller: (Int) -> Unit, vitesse: (Float) -> Unit, retour: () -> Unit
-) = Panneau(v.morceau.titre, retour) {
+fun PanneauMorceau(v: VueEcoute, position: () -> Int, a: ActionsMorceau) = Panneau(v.morceau.titre, a::retour) {
     val m = v.morceau
+    val changer = a::changer
+    var renomme by remember { mutableStateOf(false) }
+    var supprime by remember { mutableStateOf(false) }
+    if (renomme) FicheTitre(m.titre, { changer(m.copy(titre = it)); renomme = false }) { renomme = false }
+    if (supprime) AlertDialog(
+        onDismissRequest = { supprime = false },
+        title = { Text("Supprimer « ${m.titre} » ?") },
+        confirmButton = { TextButton(a::supprimer) { Text("Supprimer", color = teintes(Famille.BLOCAGE).vive) } },
+        dismissButton = { TextButton({ supprime = false }) { Text("Annuler") } }
+    )
     if (v.avis.isNotEmpty()) Text(v.avis, Modifier.padding(12.dp, 6.dp), color = teintes(Famille.NUANCE).vive, fontSize = 14.sp)
-    if (m.audio.isEmpty()) {
-        Aide("Ajoute la chanson d'origine pour trouver la gamme, le tempo et la structure. Elle reste sur ton téléphone.")
-        BoutonVerre(
-            if (v.import) "Import en cours…" else "Choisir un fichier", 17.sp,
-            Modifier.fillMaxWidth().padding(12.dp).height(52.dp), Bleu, 0.60f
-        ) { if (!v.import) choisir() }
-        return@Panneau
-    }
 
     var ici by remember { mutableIntStateOf(position()) }
     var glisse by remember { mutableStateOf<Float?>(null) }
@@ -142,32 +167,34 @@ fun PanneauEcoute(
     }
     fun sauter(ms: Int) {
         ici = ms.coerceIn(0, v.duree)
-        aller(ici)
+        a.aller(ici)
     }
 
-    Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(minutes(glisse?.toInt() ?: ici), Modifier.width(42.dp), color = Gris, fontSize = 13.sp)
-        Slider(
-            glisse ?: ici.toFloat(), { glisse = it }, Modifier.weight(1f),
-            valueRange = 0f..v.duree.coerceAtLeast(1).toFloat(),
-            onValueChangeFinished = {
-                glisse?.let { sauter(it.toInt()) }
-                glisse = null
-            }
-        )
-        Text(minutes(v.duree), Modifier.width(42.dp), color = Gris, fontSize = 13.sp, textAlign = TextAlign.End)
-    }
-    Row(
-        Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally)
-    ) {
-        Lien("−5 s") { sauter(position() - 5000) }
-        BoutonVerre(if (!v.pret) "…" else if (v.enLecture) "❚❚" else "▶", 20.sp, Modifier.size(60.dp), Bleu, 0.65f, 30.dp, basculer)
-        Lien("+5 s") { sauter(position() + 5000) }
+    if (m.audio.isNotEmpty()) {
+        Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(minutes(glisse?.toInt() ?: ici), Modifier.width(42.dp), color = Gris, fontSize = 13.sp)
+            Slider(
+                glisse ?: ici.toFloat(), { glisse = it }, Modifier.weight(1f),
+                valueRange = 0f..v.duree.coerceAtLeast(1).toFloat(),
+                onValueChangeFinished = {
+                    glisse?.let { sauter(it.toInt()) }
+                    glisse = null
+                }
+            )
+            Text(minutes(v.duree), Modifier.width(42.dp), color = Gris, fontSize = 13.sp, textAlign = TextAlign.End)
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally)
+        ) {
+            Lien("−5 s") { sauter(position() - 5000) }
+            BoutonVerre(if (!v.pret) "…" else if (v.enLecture) "❚❚" else "▶", 20.sp, Modifier.size(60.dp), Bleu, 0.65f, 30.dp, a::basculer)
+            Lien("+5 s") { sauter(position() + 5000) }
+        }
     }
     Liste {
-        item {
-            Ligne("Vitesse", action = { vitesse(if (v.vitesse == 1f) 0.75f else if (v.vitesse == 0.75f) 0.5f else 1f) }) {
+        if (m.audio.isNotEmpty()) item {
+            Ligne("Vitesse", action = { a.vitesse(if (v.vitesse == 1f) 0.75f else if (v.vitesse == 0.75f) 0.5f else 1f) }) {
                 Valeur("${(v.vitesse * 100).toInt()} %")
             }
         }
@@ -179,7 +206,7 @@ fun PanneauEcoute(
                 )
             }
         }
-        item {
+        if (m.audio.isNotEmpty()) item {
             val d = m.demiTons
             Ligne("Transposer") {
                 PlusMoins(
@@ -191,36 +218,50 @@ fun PanneauEcoute(
         }
         item { Ligne("Tempo") { TempoDuMorceau(m, v.vitesse, changer) } }
         item { Ligne("Mesure", action = { changer(m.copy(mesure = if (m.mesure == 4) 3 else 4)) }) { Valeur("${m.mesure} temps") } }
-        item { Section("Structure : touche quand la partie commence") }
-        for (ligne in STRUCTURE.chunked(3)) item {
-            Row(Modifier.padding(12.dp, 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (nom in ligne) BoutonVerre(nom, 15.sp, Modifier.weight(1f).height(44.dp)) {
-                    if (v.pret) changer(m.copy(reperes = (m.reperes + Repere(nom, position())).sortedBy { it.ms }))
-                }
+        item { Ligne("Paroles et accords", action = a::ouvrirParoles) { Valeur(if (m.paroles.isBlank()) "Ajouter" else "›") } }
+        item {
+            Ligne("Chanson d'origine", if (m.audio.isEmpty()) "Pour travailler le morceau" else "", action = { if (!v.import) a.choisirAudio() }) {
+                if (v.import) Valeur("…") else if (m.audio.isEmpty()) Valeur("Ajouter") else Icone("✕", 15.sp, Gris, a::retirerAudio)
             }
         }
-        itemsIndexed(m.reperes) { i, r ->
-            Ligne(r.nom, action = { sauter(r.ms) }) {
-                Text(minutes(r.ms), color = Gris, fontSize = 15.sp)
-                Icone("✕", 15.sp, Gris) { changer(m.copy(reperes = m.reperes.filterIndexed { j, _ -> j != i })) }
+        item {
+            Ligne("Piste de scène", if (m.piste.isEmpty()) "Accompagnement joué en concert" else "", action = { if (!v.import) a.choisirPiste() }) {
+                if (v.import) Valeur("…") else if (m.piste.isEmpty()) Valeur("Ajouter") else Icone("✕", 15.sp, Gris, a::retirerPiste)
+            }
+        }
+        if (m.audio.isNotEmpty()) {
+            item { Section("Structure : touche quand la partie commence") }
+            for (ligne in STRUCTURE.chunked(3)) item {
+                Row(Modifier.padding(12.dp, 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (nom in ligne) BoutonVerre(nom, 15.sp, Modifier.weight(1f).height(44.dp)) {
+                        if (v.pret) changer(m.copy(reperes = (m.reperes + Repere(nom, position())).sortedBy { it.ms }))
+                    }
+                }
+            }
+            itemsIndexed(m.reperes) { i, r ->
+                Ligne(r.nom, action = { sauter(r.ms) }) {
+                    Text(minutes(r.ms), color = Gris, fontSize = 15.sp)
+                    Icone("✕", 15.sp, Gris) { changer(m.copy(reperes = m.reperes.filterIndexed { j, _ -> j != i })) }
+                }
             }
         }
         item {
             Row {
-                Lien(if (v.import) "Import…" else "Changer le fichier") { if (!v.import) choisir() }
-                Lien("Retirer l'audio", action = retirer)
+                Lien("Renommer") { renomme = true }
+                Lien("↑ Monter", action = a::monter)
+                Lien("Supprimer", teintes(Famille.BLOCAGE).vive) { supprime = true }
             }
         }
     }
 }
 
-private fun gammeVoisine(gamme: String, pas: Int) = if (gamme.isEmpty()) "Do" else transposer(gamme, pas)
+fun gammeVoisine(gamme: String, pas: Int) = if (gamme.isEmpty()) "Do" else transposer(gamme, pas)
 
 @Composable
-private fun Valeur(texte: String) = Text(texte, Modifier.padding(end = 12.dp), color = Gris, fontSize = 16.sp)
+fun Valeur(texte: String) = Text(texte, Modifier.padding(end = 12.dp), color = Gris, fontSize = 16.sp)
 
 @Composable
-private fun PlusMoins(valeur: String, moins: () -> Unit, plus: () -> Unit) {
+fun PlusMoins(valeur: String, moins: () -> Unit, plus: () -> Unit) {
     Icone("−", 22.sp, Gris, moins)
     Text(valeur, Modifier.width(48.dp), color = Color.White, fontSize = 17.sp, textAlign = TextAlign.Center)
     Icone("+", 22.sp, Gris, plus)

@@ -23,6 +23,9 @@ Tous les téléphones doivent avoir la même version.
 - **Nuance** : glisser vers le haut (plus fort) ou vers le bas (plus doux).
 - **Mots** : appui long pour retirer un mot.
 - **Audio d'origine** : dans « Préparer le concert », Morceaux, toucher ♫. Le fichier reste sur le téléphone du chef ; les musiciens reçoivent la gamme, le tempo et la structure.
+- **Paroles et accords** : dans la page du morceau. Accords au-dessus des paroles ou entre crochets, en Do Ré Mi ou C D E. Ils passent dans la gamme du groupe. Chacun choisit son affichage dans le menu ⋮.
+- **Piste de scène** : jouée par le téléphone du chef. « Piste à gauche, voix à droite » envoie la piste à la sono et garde les annonces pour l'écouteur (câble en Y).
+- **Sauvegarde** : un fichier avec les morceaux et les voix, sans les fichiers audio.
 - **Voix du groupe** : les enregistrements sont copiés tout seuls sur les téléphones des musiciens.
 
 ## Si le téléphone du chef s'éteint
