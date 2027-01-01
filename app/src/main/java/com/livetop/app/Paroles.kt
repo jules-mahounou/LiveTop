@@ -1,19 +1,28 @@
 package com.livetop.app
 
+/** Bout de mot sous un accord. [serre] : l'accord suivant est si proche qu'il faut écarter le texte. */
+data class Syllabe(val accord: String, val texte: String, val serre: Boolean = false)
+
 /** Une ligne de paroles ; chaque accord est placé au-dessus d'un caractère. [partie] n'est remplie que pour un titre. */
 data class LigneTexte(
     val texte: String, val accords: List<Pair<Int, String>> = emptyList(),
     val titre: Boolean = false, val partie: String? = null
 ) {
     /** Découpe en mots, chaque mot en morceaux commençant par leur accord, pour pouvoir aller à la ligne proprement. */
-    fun mots(): List<List<Pair<String, String>>> {
+    fun mots(): List<List<Syllabe>> {
         val fin = accords.maxOfOrNull { it.first + 1 } ?: 0
         val plein = texte.padEnd(maxOf(fin, texte.length))
         return Regex("\\S+\\s*|\\s+").findAll(plein).map { mot ->
             val debut = mot.range.first
             val dedans = accords.filter { it.first in mot.range }
             val coupes = (listOf(debut) + dedans.map { it.first }).distinct() + (mot.range.last + 1)
-            coupes.zipWithNext { a, b -> (dedans.filter { it.first == a }.joinToString(" ") { it.second }) to plein.substring(a, b) }
+            coupes.zipWithNext { a, b ->
+                val accord = dedans.filter { it.first == a }.joinToString(" ") { it.second }
+                val suivant = accords.map { it.first }.filter { it > a }.minOrNull()
+                // Une espace prend environ moitié moins de place qu'une lettre.
+                val place = suivant?.let { n -> plein.substring(a, n).sumOf { if (it == ' ') 0.5 else 1.0 } }
+                Syllabe(accord, plein.substring(a, b), accord.isNotEmpty() && place != null && place < accord.length + 3)
+            }
         }.toList()
     }
 }

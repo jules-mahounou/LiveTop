@@ -181,7 +181,7 @@ class SceneTest {
         assertEquals(LigneTexte("La la la"), l[3])
         assertEquals(listOf(0 to "Am", 5 to "F"), l[4].accords)
         assertEquals("Refrain", l[5].partie)
-        assertEquals(listOf(listOf("C" to "Al", "G" to "lons")), l[2].mots())
+        assertEquals(listOf(listOf(Syllabe("C", "Al", true), Syllabe("G", "lons"))), l[2].mots())
         assertEquals("Do", gammeDevinee("[C]Salut"))
         assertEquals("Si bémol", gammeDevinee("Bb  F\nSalut à tous"))
         assertEquals("", gammeDevinee("Sans accords"))

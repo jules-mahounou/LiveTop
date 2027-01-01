@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -61,16 +62,23 @@ fun TexteMorceau(m: Morceau, vue: ReglageVue, signal: String, numero: Int, atten
                 !avecAccords || l.accords.isEmpty() -> Text(l.texte, color = Color.White, fontSize = t, lineHeight = t * 1.35f)
                 else -> FlowRow {
                     for (mot in l.mots()) Row {
-                        for ((accord, texte) in mot) Column {
-                            Text(
-                                if (accord.isEmpty()) "" else accord.split(" ")
-                                    .joinToString(" ") { transposerAccord(it, m.decalageAccords, vue.anglais) },
-                                Modifier.padding(end = if (accord.isEmpty()) 0.dp else 5.dp),
-                                color = teintes(Famille.NUANCE).vive, fontSize = t * 0.85f, lineHeight = t,
-                                fontWeight = FontWeight.Bold, maxLines = 1
-                            )
+                        for ((accord, texte, serre) in mot) Column {
+                            // Hauteur fixe : un « ♭ » ne doit pas décaler la ligne. Sans accord proche, il déborde librement.
+                            Box(
+                                Modifier.height(with(LocalDensity.current) { (t * 1.1f).toDp() })
+                                    .then(if (serre) Modifier.padding(end = 6.dp) else Modifier.width(0.dp).wrapContentWidth(Alignment.Start, unbounded = true)),
+                                contentAlignment = Alignment.BottomStart
+                            ) {
+                                if (accord.isNotEmpty()) Text(
+                                    accord.split(" ").joinToString(" ") { transposerAccord(it, m.decalageAccords, vue.anglais) },
+                                    color = teintes(Famille.NUANCE).vive, fontSize = t * 0.85f, lineHeight = t,
+                                    fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false
+                                )
+                            }
                             // Espaces insécables : ils gardent leur largeur en fin de morceau.
-                            Text(texte.replace(' ', '\u00A0'), color = Color.White, fontSize = t, lineHeight = t * 1.3f, maxLines = 1)
+                            if (l.texte.isNotBlank()) Text(
+                                texte.replace(' ', '\u00A0'), color = Color.White, fontSize = t, lineHeight = t * 1.3f, maxLines = 1
+                            )
                         }
                     }
                 }

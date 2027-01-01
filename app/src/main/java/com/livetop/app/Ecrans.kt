@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -176,7 +177,7 @@ fun EcranChef(v: VueChef, a: ActionsChef, pageInitiale: Int = 0) {
                 Column(Modifier.weight(1f).clickable(onClick = a::ouvrirMorceaux).padding(6.dp, 4.dp)) {
                     Text(
                         v.morceau?.titre ?: "Choisir un morceau", color = if (v.morceau == null) Gris else Color.White,
-                        fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
+                        fontSize = 16.sp, lineHeight = 20.sp, maxLines = 2, overflow = TextOverflow.Ellipsis
                     )
                     val gamme = v.morceau?.gamme ?: ""
                     if (gamme.isNotEmpty()) Text(afficher(gamme), color = Gris, fontSize = 14.sp)
@@ -188,7 +189,7 @@ fun EcranChef(v: VueChef, a: ActionsChef, pageInitiale: Int = 0) {
             }
             val texte = v.vue.affichage != Affichage.SIGNAUX && !v.morceau?.paroles.isNullOrBlank()
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                Sphere(f, v.numero, temps, Modifier.fillMaxSize(), creuse = texte || v.signal.isNotEmpty())
+                Sphere(f, v.numero, temps, Modifier.fillMaxSize().alpha(if (texte) 0.25f else 1f), creuse = texte || v.signal.isNotEmpty())
                 if (texte && v.morceau != null) {
                     // Le chef lit ses accords en jouant : le signal reste petit, en bas.
                     TexteMorceau(v.morceau, v.vue, v.signal, v.numero, v.attente, Modifier.fillMaxSize())
@@ -332,7 +333,8 @@ fun EcranMusicien(
     val fort = f == Famille.BLOCAGE || f == Famille.RELANCE
     Box(Modifier.fillMaxSize()) {
         FondAnime(f, temps, if (fort) 1.6f else 1f)
-        Sphere(f, numero, temps, Modifier.fillMaxSize())
+        val texte = connecte && vue.affichage != Affichage.SIGNAUX && !morceau?.paroles.isNullOrBlank()
+        Sphere(f, numero, temps, Modifier.fillMaxSize().alpha(if (texte) 0.25f else 1f))
         if (connecte) Pulsation(etat, temps)
         Column(
             Modifier.fillMaxSize().cadre().padding(16.dp, 4.dp, 16.dp, 16.dp),
@@ -352,7 +354,6 @@ fun EcranMusicien(
                     textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis
                 )
             }
-            val texte = connecte && vue.affichage != Affichage.SIGNAUX && !morceau?.paroles.isNullOrBlank()
             Box(Modifier.fillMaxWidth().weight(1f).padding(vertical = 8.dp)) {
                 if (texte && morceau != null) TexteMorceau(morceau, vue, signal, numero, attente, Modifier.fillMaxSize())
                 if (!texte || signalVisible(signal, numero, attente)) Column(
