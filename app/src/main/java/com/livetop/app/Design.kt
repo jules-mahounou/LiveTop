@@ -8,7 +8,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -90,7 +89,7 @@ fun FondAnime(famille: Famille, temps: State<Float>, force: Float) {
     val intensite by animateFloatAsState(force, tween(350), label = "force")
     Canvas(Modifier.fillMaxSize()) {
         val t = temps.value
-        drawRect(Nuit)
+        drawRect(Fond)
         fun lueur(couleur: Color, x: Float, y: Float, rayon: Float, a: Float) {
             val centre = Offset(size.width * x, size.height * y)
             val r = size.height * rayon
@@ -109,28 +108,17 @@ fun FondAnime(famille: Famille, temps: State<Float>, force: Float) {
     }
 }
 
-/** Panneau de verre : voile translucide, reflet en haut, liseré lumineux. */
-fun Modifier.verre(rayon: Dp, teinte: Color = Color.White, force: Float = 0.10f): Modifier {
-    val forme = RoundedCornerShape(rayon)
-    return this
-        .clip(forme)
-        .background(
-            Brush.verticalGradient(
-                listOf(teinte.copy(alpha = (force * 1.9f).coerceAtMost(1f)), teinte.copy(alpha = force))
-            )
-        )
-        .border(
-            1.dp,
-            Brush.linearGradient(
-                listOf(Color.White.copy(alpha = 0.50f), Color.White.copy(alpha = 0.06f), Color.White.copy(alpha = 0.22f))
-            ),
-            forme
-        )
-}
+val Fond = Color(0xFF0E1116)
+val Gris = Color(0xFF9AA4B2)
+val Bleu = Color(0xFF4C8DFF)
+
+/** Aplat simple, sans bordure ni reflet. */
+fun Modifier.aplat(rayon: Dp, teinte: Color = Color.White, force: Float = 0.07f): Modifier =
+    clip(RoundedCornerShape(rayon)).background(teinte.copy(alpha = force.coerceIn(0f, 1f)))
 
 @Composable
 fun Modifier.enfonce(appuye: Boolean): Modifier {
-    val echelle by animateFloatAsState(if (appuye) 0.94f else 1f, spring(stiffness = 900f), label = "appui")
+    val echelle by animateFloatAsState(if (appuye) 0.97f else 1f, spring(stiffness = 900f), label = "appui")
     return scale(echelle)
 }
 

@@ -4,6 +4,8 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -13,6 +15,9 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -36,37 +41,24 @@ fun Chargement(progres: Float, mot: String, passer: () -> Unit) {
     val f = famille(mot)
     val avance by animateFloatAsState(progres, tween(400), label = "progres")
     val vive by animateColorAsState(teintes(f).vive, tween(400), label = "anneau")
-    Box(Modifier.fillMaxSize()) {
-        FondAnime(f, temps, 1f)
-        Column(
-            Modifier.fillMaxSize().cadre().padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                Sphere(f, 0, temps, Modifier.fillMaxSize())
-                Canvas(Modifier.fillMaxSize()) {
-                    val r = size.minDimension * 0.46f
-                    val coin = Offset(center.x - r, center.y - r)
-                    val trait = Stroke(5.dp.toPx(), cap = StrokeCap.Round)
-                    drawArc(Color.White.copy(alpha = 0.12f), 0f, 360f, false, coin, Size(2 * r, 2 * r), style = trait)
-                    drawArc(vive, -90f, 360f * avance, false, coin, Size(2 * r, 2 * r), style = trait)
-                }
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("${(avance * 100).toInt()} %", color = Color.White, fontSize = 48.sp, fontWeight = FontWeight.Bold)
-                    Text(afficher(mot), color = Color.White.copy(alpha = 0.85f), fontSize = 18.sp)
-                }
+    Column(
+        Modifier.fillMaxSize().background(Fond).cadre().padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+            Sphere(f, 0, temps, Modifier.size(240.dp))
+            Canvas(Modifier.size(240.dp)) {
+                val r = size.minDimension * 0.47f
+                val coin = Offset(center.x - r, center.y - r)
+                val trait = Stroke(3.dp.toPx(), cap = StrokeCap.Round)
+                drawArc(Color.White.copy(alpha = 0.10f), 0f, 360f, false, coin, Size(2 * r, 2 * r), style = trait)
+                drawArc(vive, -90f, 360f * avance, false, coin, Size(2 * r, 2 * r), style = trait)
             }
-            Text(
-                if (progres >= 1f) "En scène !" else "LiveTop accorde ses voix…",
-                color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center
-            )
-            Text(
-                "Une seule fois, à la première ouverture.",
-                Modifier.padding(top = 8.dp, bottom = 20.dp),
-                color = Color.White.copy(alpha = 0.80f), fontSize = 16.sp, textAlign = TextAlign.Center
-            )
-            BoutonVerre("Passer", 17.sp, Modifier.width(140.dp).height(52.dp), action = passer)
+            Text("${(avance * 100).toInt()} %", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Medium)
         }
+        Text("Préparation des voix", color = Color.White, fontSize = 17.sp)
+        Spacer(Modifier.height(12.dp))
+        Lien("Passer", action = passer)
     }
 }
 
@@ -74,52 +66,43 @@ fun Chargement(progres: Float, mot: String, passer: () -> Unit) {
 fun Accueil(avis: String, creer: () -> Unit, rejoindre: () -> Unit, preparer: () -> Unit) {
     val temps = horloge()
     Box(Modifier.fillMaxSize()) {
-        FondAnime(Famille.REPOS, temps, 1f)
+        FondAnime(Famille.REPOS, temps, 0.35f)
         Column(
-            Modifier.fillMaxSize().cadre().padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            Modifier.fillMaxSize().cadre().padding(32.dp, 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Sphere(Famille.REPOS, 0, temps, Modifier.fillMaxWidth().weight(1f), creuse = false)
-            Text("LiveTop", fontSize = 52.sp, fontWeight = FontWeight.Bold, color = Color.White)
-            Text(
-                "Le chef partage sa connexion.\nLes musiciens rejoignent son Wi-Fi.",
-                color = Color.White.copy(alpha = 0.80f), fontSize = 16.sp, textAlign = TextAlign.Center
-            )
-            BoutonVerre("Créer la scène", 24.sp, Modifier.fillMaxWidth().height(76.dp), teintes(Famille.REPOS).vive, 0.42f, action = creer)
-            BoutonVerre("Rejoindre", 24.sp, Modifier.fillMaxWidth().height(76.dp), action = rejoindre)
-            BoutonVerre("Préparer le concert", 17.sp, Modifier.fillMaxWidth().height(52.dp), action = preparer)
-            if (avis.isNotEmpty()) Text(avis, color = teintes(Famille.NUANCE).vive, textAlign = TextAlign.Center)
+            Spacer(Modifier.weight(1f))
+            Sphere(Famille.REPOS, 0, temps, Modifier.size(170.dp), creuse = false)
+            Text("LiveTop", fontSize = 32.sp, fontWeight = FontWeight.Medium, color = Color.White)
+            Spacer(Modifier.weight(1f))
+            if (avis.isNotEmpty()) Text(avis, color = teintes(Famille.NUANCE).vive, fontSize = 14.sp, textAlign = TextAlign.Center)
+            BoutonVerre("Créer la scène", 17.sp, Modifier.fillMaxWidth().height(52.dp), Bleu, 1f, action = creer)
+            BoutonVerre("Rejoindre", 17.sp, Modifier.fillMaxWidth().height(52.dp), action = rejoindre)
+            Lien("Préparer le concert", action = preparer)
         }
     }
 }
 
 @Composable
-fun ChoixRole(dernier: String?, choisir: (String) -> Unit, retour: () -> Unit) {
-    val temps = horloge()
-    Box(Modifier.fillMaxSize()) {
-        FondAnime(Famille.STRUCTURE, temps, 0.9f)
-        Column(
-            Modifier.fillMaxSize().cadre().padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+fun ChoixRole(dernier: String?, choisir: (String) -> Unit, retour: () -> Unit) = Column(
+    Modifier.fillMaxSize().background(Fond).cadre().padding(horizontal = 12.dp)
+) {
+    Barre("Ton rôle", retour)
+    for (role in ROLES) {
+        Row(
+            Modifier.fillMaxWidth().height(54.dp).clickable { choisir(role) }.padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Barre("Ton rôle", teintes(Famille.STRUCTURE).vive, "Retour", retour)
-            Text(
-                "Tu joues quoi ?", Modifier.fillMaxWidth().padding(vertical = 16.dp),
-                color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center
-            )
-            for (ligne in ROLES.chunked(2)) Row(
-                Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                for (role in ligne) BoutonVerre(
-                    role, 22.sp, Modifier.weight(1f).fillMaxHeight(),
-                    if (role == dernier) teintes(Famille.STRUCTURE).seconde else Color.White,
-                    if (role == dernier) 0.55f else 0.10f
-                ) { choisir(role) }
-            }
+            Text(role, Modifier.weight(1f), color = Color.White, fontSize = 17.sp)
+            if (role == dernier) Text("✓", color = Bleu, fontSize = 18.sp)
         }
+        Trait()
     }
 }
+
+@Composable
+fun Trait() = HorizontalDivider(Modifier.padding(horizontal = 12.dp), color = Color.White.copy(alpha = 0.07f))
 
 /** Ce que le chef sait d'un rôle présent sur scène. */
 data class EtatRole(val role: String, val nombre: Int, val reponse: String?)
@@ -158,78 +141,61 @@ interface ActionsChef {
 fun EcranChef(v: VueChef, a: ActionsChef, pageInitiale: Int = 0) {
     val temps = horloge()
     val f = famille(v.signal)
-    val alertes = v.roles.filter { it.reponse == REP_ENTENDS_PAS || it.reponse == REP_PROBLEME }
+    val alerte = v.roles.firstOrNull { it.reponse == REP_PROBLEME } ?: v.roles.firstOrNull { it.reponse == REP_ENTENDS_PAS }
+    val presents = v.roles.sumOf { it.nombre }
     Box(Modifier.fillMaxSize()) {
-        FondAnime(f, temps, 0.9f)
+        FondAnime(f, temps, 0.35f)
         Pulsation(v.etat, temps)
         Column(
-            Modifier.fillMaxSize().cadre().padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            Modifier.fillMaxSize().cadre().padding(16.dp, 4.dp, 16.dp, 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Barre(
                 when {
-                    alertes.isNotEmpty() -> alertes.joinToString { "${it.role} : ${it.reponse?.lowercase()}" }
-                    v.roles.isEmpty() -> "En attente des musiciens"
-                    else -> "${v.roles.sumOf { it.nombre }} connecté(s)"
+                    alerte != null -> "${alerte.role} : ${alerte.reponse?.lowercase()}"
+                    presents == 0 -> "En attente…"
+                    else -> "$presents musicien${if (presents > 1) "s" else ""}"
                 },
-                teintes(
-                    when {
-                        alertes.isNotEmpty() -> Famille.BLOCAGE
-                        v.roles.isEmpty() -> Famille.NUANCE
-                        else -> Famille.RELANCE
-                    }
-                ).vive,
-                "Quitter", a::quitter
-            )
-            Row(Modifier.fillMaxWidth().height(46.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                BoutonTempo(v.tempo, Modifier.weight(1.5f).fillMaxHeight(), a::taperTempo, a::effacerTempo)
-                val m = Modifier.fillMaxHeight()
-                BoutonVerre("${v.mesure} temps", 15.sp, m.weight(1f), rayon = 18.dp, action = a::changerMesure)
-                BoutonVerre("Morceaux", 15.sp, m.weight(1.25f), rayon = 18.dp, action = a::ouvrirMorceaux)
-                BoutonVerre("⚙", 20.sp, m.width(46.dp), rayon = 18.dp, action = a::ouvrirReglages)
+                point = when {
+                    alerte != null -> teintes(Famille.BLOCAGE).vive
+                    presents == 0 -> Gris
+                    else -> teintes(Famille.RELANCE).vive
+                }
+            ) { MenuChef(v, a) }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).clickable(onClick = a::ouvrirMorceaux).padding(6.dp, 4.dp)) {
+                    Text(
+                        v.morceau?.titre ?: "Choisir un morceau", color = if (v.morceau == null) Gris else Color.White,
+                        fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
+                    val gamme = v.morceau?.gamme ?: ""
+                    if (gamme.isNotEmpty()) Text(afficher(gamme), color = Gris, fontSize = 14.sp)
+                }
+                BoutonTempo(v.tempo, Modifier.width(92.dp).height(40.dp), a::taperTempo, a::effacerTempo)
+                if (v.suivant != null) Icone("›", 30.sp, action = a::morceauSuivant)
+            }
+            Column(
+                Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                if (v.decompte.isNotEmpty()) MotAnime(v.decompte, v.numero, 84.sp)
+                else if (v.signal.isNotEmpty()) MotAnime(afficher(v.signal), v.numero, 38.sp)
+                if (v.destinataire != null) Text(v.destinataire, color = Gris, fontSize = 15.sp)
             }
             if (v.roles.isNotEmpty()) Row(
-                Modifier.fillMaxWidth().height(42.dp).horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 PuceRole("Tous", null, v.cible == null) { a.viser(null) }
-                for (r in v.roles) PuceRole(
-                    if (r.nombre > 1) "${r.role} ×${r.nombre}" else r.role, r.reponse, v.cible == r.role
-                ) { a.viser(r.role) }
+                for (r in v.roles) PuceRole(r.role, r.reponse, v.cible == r.role) { a.viser(r.role) }
             }
-            Box(Modifier.fillMaxWidth().height(70.dp), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (v.destinataire != null) Text("→ ${v.destinataire}", color = Color.White, fontSize = 15.sp)
-                    if (v.decompte.isNotEmpty()) MotAnime(v.decompte, v.numero, 54.sp)
-                    else MotAnime(if (v.signal.isEmpty()) "Prêt" else afficher(v.signal), v.numero, 30.sp)
-                }
-            }
-            if (v.morceau != null || v.suivant != null) Row(
-                Modifier.fillMaxWidth().verre(18.dp).padding(start = 14.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(Modifier.weight(1f).padding(vertical = 5.dp)) {
-                    Text(
-                        v.morceau?.affichage ?: "Aucun morceau lancé", color = Color.White, fontSize = 15.sp,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis
-                    )
-                    val structure = v.morceau?.structure ?: ""
-                    if (structure.isNotEmpty()) Text(
-                        structure, color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis
-                    )
-                }
-                if (v.suivant != null) BoutonVerre(
-                    "Suivant ›", 15.sp, Modifier.width(96.dp).height(40.dp), rayon = 18.dp, action = a::morceauSuivant
-                )
-            }
-            Pages(v, a, pageInitiale, Modifier.fillMaxWidth().weight(2.1f))
-            Row(Modifier.fillMaxWidth().weight(1.15f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Pages(v, a, pageInitiale)
+            Row(Modifier.fillMaxWidth().height(76.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 val m = Modifier.weight(1f).fillMaxHeight()
                 BoutonNuance(m, a::envoyer)
                 BoutonSignal(
-                    if (v.bloque) "RELANCER" else "BLOQUER", 25.sp, m,
-                    teintes(if (v.bloque) Famille.RELANCE else Famille.BLOCAGE).seconde, 0.52f, auContact = true
+                    if (v.bloque) "Relancer" else "Bloquer", 17.sp, m,
+                    teintes(if (v.bloque) Famille.RELANCE else Famille.BLOCAGE).seconde, 0.85f, auContact = true
                 ) { a.envoyer(if (v.bloque) RELANCE else BLOQUEZ, it) }
             }
         }
@@ -237,18 +203,38 @@ fun EcranChef(v: VueChef, a: ActionsChef, pageInitiale: Int = 0) {
 }
 
 @Composable
-private fun PuceRole(texte: String, reponse: String?, choisi: Boolean, action: () -> Unit) {
-    val couleur = when (reponse) {
-        REP_OK -> teintes(Famille.RELANCE).seconde
-        REP_ENTENDS_PAS -> teintes(Famille.NUANCE).seconde
-        REP_PROBLEME -> teintes(Famille.BLOCAGE).seconde
-        else -> if (choisi) teintes(Famille.REPOS).vive else Color.White
+private fun MenuChef(v: VueChef, a: ActionsChef) = Box {
+    var ouvert by remember { mutableStateOf(false) }
+    Icone("⋮", 24.sp) { ouvert = true }
+    DropdownMenu(ouvert, { ouvert = false }) {
+        @Composable
+        fun Choix(texte: String, action: () -> Unit) = DropdownMenuItem({ Text(texte, fontSize = 16.sp) }, {
+            ouvert = false
+            action()
+        })
+        Choix("Morceaux", a::ouvrirMorceaux)
+        Choix("Mesure : ${v.mesure} temps", a::changerMesure)
+        Choix("Réglages", a::ouvrirReglages)
+        Choix("Quitter", a::quitter)
     }
-    BoutonVerre(
-        (if (choisi) "● " else "") + texte + (if (reponse == REP_OK) " ✓" else if (reponse != null) " !" else ""),
-        15.sp, Modifier.fillMaxHeight().widthIn(min = 72.dp), couleur,
-        if (reponse != null || choisi) 0.50f else 0.10f, 18.dp, action
-    )
+}
+
+@Composable
+private fun PuceRole(texte: String, reponse: String?, choisi: Boolean, action: () -> Unit) {
+    val point = when (reponse) {
+        REP_OK -> teintes(Famille.RELANCE).vive
+        REP_ENTENDS_PAS -> teintes(Famille.NUANCE).vive
+        REP_PROBLEME -> teintes(Famille.BLOCAGE).vive
+        else -> null
+    }
+    Row(
+        Modifier.height(38.dp).aplat(19.dp, if (choisi) Bleu else Color.White, if (choisi) 0.30f else 0f)
+            .clickable(onClick = action).padding(horizontal = 13.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(texte, color = if (choisi) Color.White else Gris, fontSize = 15.sp)
+        if (point != null) Box(Modifier.padding(start = 6.dp).size(8.dp).aplat(4.dp, point, 1f))
+    }
 }
 
 /** Le mot le plus long doit tenir sur une ligne du bouton. */
@@ -256,35 +242,38 @@ private fun tailleMot(mot: String) =
     (160f / mot.split(" ").maxOf { it.length }).coerceIn(9f, 16f).sp
 
 @Composable
-private fun Pages(v: VueChef, a: ActionsChef, pageInitiale: Int, modifier: Modifier) = Column(
-    modifier, verticalArrangement = Arrangement.spacedBy(8.dp)
+private fun Pages(v: VueChef, a: ActionsChef, pageInitiale: Int) = Column(
+    verticalArrangement = Arrangement.spacedBy(8.dp)
 ) {
     val page = rememberPagerState(pageInitiale) { 3 }
     val defilement = rememberCoroutineScope()
     val grille = rememberLazyGridState()
-    Row(Modifier.fillMaxWidth().height(36.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth()) {
         listOf("Notes", "Structure", "Mots").forEachIndexed { i, nom ->
             val ici = page.currentPage == i
-            BoutonVerre(
-                nom, 14.sp, Modifier.weight(1f).fillMaxHeight(),
-                if (ici) teintes(Famille.REPOS).vive else Color.White, if (ici) 0.40f else 0.06f, 16.dp
-            ) { defilement.launch { page.animateScrollToPage(i) } }
+            Column(
+                Modifier.weight(1f).clickable { defilement.launch { page.animateScrollToPage(i) } },
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(nom, Modifier.padding(vertical = 10.dp), color = if (ici) Color.White else Gris, fontSize = 15.sp)
+                Box(Modifier.fillMaxWidth().height(2.dp).background(if (ici) Bleu else Color.White.copy(alpha = 0.07f)))
+            }
         }
     }
-    HorizontalPager(page, Modifier.fillMaxWidth().weight(1f), pageSpacing = 12.dp) { i ->
+    HorizontalPager(page, Modifier.fillMaxWidth().height(124.dp), pageSpacing = 16.dp) { i ->
         when (i) {
-            0 -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            0 -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (ligne in LIGNES_NOTES) Row(
                     Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) { for (note in ligne) BoutonNote(note, Modifier.weight(1f).fillMaxHeight(), a::envoyer) }
             }
-            1 -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            1 -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (ligne in STRUCTURE.chunked(3)) Row(
                     Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     for (partie in ligne) BoutonSignal(
-                        if (partie == SOLO && v.cible != null) soloDe(v.cible) else partie, 20.sp,
-                        Modifier.weight(1f).fillMaxHeight(), teintes(Famille.STRUCTURE).seconde, 0.32f
+                        if (partie == SOLO && v.cible != null) soloDe(v.cible) else partie, 16.sp,
+                        Modifier.weight(1f).fillMaxHeight(), Color.White, 0.07f
                     ) { a.envoyer(partie, it) }
                 }
             }
@@ -294,12 +283,12 @@ private fun Pages(v: VueChef, a: ActionsChef, pageInitiale: Int, modifier: Modif
             ) {
                 items(v.mots) { mot ->
                     BoutonSignal(
-                        mot, tailleMot(mot), Modifier.fillMaxWidth().height(64.dp), teintes(Famille.MOT).seconde, 0.30f,
+                        mot, tailleMot(mot), Modifier.fillMaxWidth().height(58.dp), Color.White, 0.07f,
                         surLong = { a.retirerMot(mot) }
                     ) { a.envoyer(mot, it) }
                 }
                 item {
-                    BoutonVerre("+ Ajouter", 16.sp, Modifier.fillMaxWidth().height(64.dp), action = a::ajouterMot)
+                    BoutonVerre("+", 22.sp, Modifier.fillMaxWidth().height(58.dp), force = 0.03f, action = a::ajouterMot)
                 }
             }
         }
@@ -315,55 +304,40 @@ fun EcranMusicien(
     val f = if (connecte) famille(signal) else Famille.REPOS
     val fort = f == Famille.BLOCAGE || f == Famille.RELANCE
     Box(Modifier.fillMaxSize()) {
-        FondAnime(f, temps, if (fort) 1.7f else 1f)
-        Sphere(f, numero, temps, Modifier.fillMaxSize())
+        FondAnime(f, temps, if (fort) 1.5f else 0.5f)
         if (connecte) Pulsation(etat, temps)
-        Column(Modifier.fillMaxSize().cadre().padding(12.dp)) {
+        Column(
+            Modifier.fillMaxSize().cadre().padding(16.dp, 4.dp, 16.dp, 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
             Barre(
-                if (connecte) "$role · connecté" else "Recherche de la scène…",
-                teintes(if (connecte) Famille.RELANCE else Famille.NUANCE).vive, "Quitter", quitter
-            )
-            if (connecte && etat.morceau.isNotEmpty()) Column(
-                Modifier.fillMaxWidth().padding(top = 8.dp).verre(20.dp, Nuit, 0.28f).padding(10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
+                if (connecte) role else "Recherche…", point = if (connecte) teintes(Famille.RELANCE).vive else Gris
+            ) { Icone("✕", 18.sp, action = quitter) }
+            if (connecte && etat.morceau.isNotEmpty()) {
                 Text(
-                    etat.morceau, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Medium,
-                    textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis
+                    etat.morceau, color = Color.White, fontSize = 16.sp, textAlign = TextAlign.Center,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
                 if (structure.isNotEmpty()) Text(
-                    structure, color = Color.White.copy(alpha = 0.9f), fontSize = 15.sp,
-                    textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis
+                    structure, color = Color.White.copy(alpha = 0.75f), fontSize = 14.sp,
+                    textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis
                 )
             }
-            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+            Column(
+                Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
                 when {
-                    !connecte -> Column(
-                        Modifier.verre(24.dp, Nuit, 0.45f).padding(24.dp),
-                        verticalArrangement = Arrangement.spacedBy(18.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            "Vérifie que tu es\nsur le Wi-Fi du chef.",
-                            color = Color.White, fontSize = 22.sp, textAlign = TextAlign.Center
-                        )
-                        Text(
-                            "Son téléphone est éteint ? Active ton partage de connexion, puis :",
-                            color = Color.White.copy(alpha = 0.8f), fontSize = 15.sp, textAlign = TextAlign.Center
-                        )
-                        BoutonVerre(
-                            "Reprendre la scène", 18.sp, Modifier.fillMaxWidth().height(56.dp),
-                            teintes(Famille.NUANCE).seconde, 0.45f, action = reprendre
-                        )
+                    !connecte -> {
+                        Text("Connecte-toi au Wi-Fi du chef", color = Color.White, fontSize = 19.sp, textAlign = TextAlign.Center)
+                        Spacer(Modifier.height(8.dp))
+                        Lien("Reprendre la scène", action = reprendre)
                     }
-                    decompte.isNotEmpty() -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            afficher(signal), color = Color.White, fontSize = 36.sp,
-                            fontWeight = FontWeight.Bold, textAlign = TextAlign.Center
-                        )
+                    decompte.isNotEmpty() -> {
+                        Text(afficher(signal), color = Color.White, fontSize = 30.sp, textAlign = TextAlign.Center)
                         MotAnime(decompte, numero, 170.sp)
                     }
-                    signal.isEmpty() -> MotAnime("Prêt", numero, 64.sp)
+                    signal.isEmpty() -> Text("Prêt", color = Gris, fontSize = 24.sp)
                     else -> {
                         val texte = afficher(signal).replace(" ", "\n")
                         val long = texte.lines().maxOf { it.length }
@@ -371,16 +345,15 @@ fun EcranMusicien(
                     }
                 }
             }
-            if (connecte) Row(Modifier.fillMaxWidth().height(76.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                fun force(r: String) = if (maReponse == r) 0.80f else 0.30f
-                val m = Modifier.weight(1f).fillMaxHeight()
-                BoutonVerre("OK", 22.sp, m, teintes(Famille.RELANCE).seconde, force(REP_OK)) { repondre(REP_OK) }
-                BoutonVerre("Je n'entends pas", 16.sp, m, teintes(Famille.NUANCE).seconde, force(REP_ENTENDS_PAS)) {
-                    repondre(REP_ENTENDS_PAS)
-                }
-                BoutonVerre("Problème", 16.sp, m, teintes(Famille.BLOCAGE).seconde, force(REP_PROBLEME)) {
-                    repondre(REP_PROBLEME)
-                }
+            if (connecte) Row(Modifier.fillMaxWidth().height(52.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                @Composable
+                fun Reponse(texte: String, r: String, famille: Famille, poids: Float) = BoutonVerre(
+                    texte, 15.sp, Modifier.weight(poids).fillMaxHeight(),
+                    if (maReponse == r) teintes(famille).seconde else Color.White, if (maReponse == r) 0.9f else 0.10f
+                ) { repondre(r) }
+                Reponse("OK", REP_OK, Famille.RELANCE, 0.8f)
+                Reponse("J'entends pas", REP_ENTENDS_PAS, Famille.NUANCE, 1.2f)
+                Reponse("Problème", REP_PROBLEME, Famille.BLOCAGE, 1f)
             }
         }
     }

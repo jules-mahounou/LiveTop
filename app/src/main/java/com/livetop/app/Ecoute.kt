@@ -11,7 +11,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -123,13 +122,12 @@ fun PanneauEcoute(
     basculer: () -> Unit, aller: (Int) -> Unit, vitesse: (Float) -> Unit, retour: () -> Unit
 ) = Panneau(v.morceau.titre, retour) {
     val m = v.morceau
-    if (v.avis.isNotEmpty()) Text(v.avis, Modifier.padding(horizontal = 6.dp), color = teintes(Famille.NUANCE).vive, fontSize = 15.sp)
+    if (v.avis.isNotEmpty()) Text(v.avis, Modifier.padding(12.dp, 6.dp), color = teintes(Famille.NUANCE).vive, fontSize = 14.sp)
     if (m.audio.isEmpty()) {
-        Aide("Choisis la chanson d'origine sur ton téléphone (MP3, M4A…). Elle sert à trouver la gamme, le tempo et la structure.")
-        Aide("L'audio reste sur ton téléphone. Les musiciens reçoivent seulement la gamme, le tempo et la structure.")
+        Aide("Ajoute la chanson d'origine pour trouver la gamme, le tempo et la structure. Elle reste sur ton téléphone.")
         BoutonVerre(
-            if (v.import) "Import en cours…" else "Choisir un fichier audio", 19.sp, Modifier.fillMaxWidth().height(72.dp),
-            teintes(Famille.GAMME).seconde, 0.45f
+            if (v.import) "Import en cours…" else "Choisir un fichier", 17.sp,
+            Modifier.fillMaxWidth().padding(12.dp).height(52.dp), Bleu, 1f
         ) { if (!v.import) choisir() }
         return@Panneau
     }
@@ -147,17 +145,8 @@ fun PanneauEcoute(
         aller(ici)
     }
 
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        val b = Modifier.weight(1f).height(58.dp)
-        BoutonVerre("− 5 s", 16.sp, b) { sauter(position() - 5000) }
-        BoutonVerre(
-            when { !v.pret -> "…"; v.enLecture -> "Pause"; else -> "Écouter" }, 19.sp, Modifier.weight(1.6f).height(58.dp),
-            teintes(Famille.RELANCE).seconde, 0.55f, action = basculer
-        )
-        BoutonVerre("+ 5 s", 16.sp, b) { sauter(position() + 5000) }
-    }
-    Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(minutes(glisse?.toInt() ?: ici), Modifier.width(44.dp), color = Color.White, fontSize = 14.sp)
+    Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(minutes(glisse?.toInt() ?: ici), Modifier.width(42.dp), color = Gris, fontSize = 13.sp)
         Slider(
             glisse ?: ici.toFloat(), { glisse = it }, Modifier.weight(1f),
             valueRange = 0f..v.duree.coerceAtLeast(1).toFloat(),
@@ -166,55 +155,60 @@ fun PanneauEcoute(
                 glisse = null
             }
         )
-        Text(minutes(v.duree), Modifier.width(44.dp), color = Color.White, fontSize = 14.sp, textAlign = TextAlign.End)
+        Text(minutes(v.duree), Modifier.width(42.dp), color = Gris, fontSize = 13.sp, textAlign = TextAlign.End)
     }
-    Liste(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(
+        Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally)
+    ) {
+        Lien("−5 s") { sauter(position() - 5000) }
+        BoutonVerre(if (!v.pret) "…" else if (v.enLecture) "❚❚" else "▶", 20.sp, Modifier.size(60.dp), Bleu, 1f, 30.dp, basculer)
+        Lien("+5 s") { sauter(position() + 5000) }
+    }
+    Liste {
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (x in listOf(0.5f, 0.75f, 1f)) BoutonVerre(
-                    "Vitesse ${(x * 100).toInt()} %", 14.sp, Modifier.weight(1f).height(46.dp),
-                    if (v.vitesse == x) teintes(Famille.REPOS).vive else Color.White, if (v.vitesse == x) 0.45f else 0.08f, 16.dp
-                ) { vitesse(x) }
+            Ligne("Vitesse", action = { vitesse(if (v.vitesse == 1f) 0.75f else if (v.vitesse == 0.75f) 0.5f else 1f) }) {
+                Valeur("${(v.vitesse * 100).toInt()} %")
             }
         }
         item {
-            Reglage(
-                "Gamme du groupe", afficher(m.gamme).ifEmpty { "à trouver" },
-                "Mets l'original à 0, cherche sa gamme au piano et règle-la ici.",
-                { changer(m.copy(gamme = gammeVoisine(m.gamme, -1))) }, { changer(m.copy(gamme = gammeVoisine(m.gamme, 1))) }
-            )
+            Ligne("Gamme") {
+                PlusMoins(
+                    afficher(m.gamme).ifEmpty { "—" },
+                    { changer(m.copy(gamme = gammeVoisine(m.gamme, -1))) }, { changer(m.copy(gamme = gammeVoisine(m.gamme, 1))) }
+                )
+            }
         }
         item {
             val d = m.demiTons
-            Reglage(
-                "Monter ou descendre", if (d == 0) "original (0)" else "${if (d > 0) "+" else "−"}${kotlin.math.abs(d)} demi-ton${if (kotlin.math.abs(d) > 1) "s" else ""}",
-                "Pour la voix de ton chanteur. L'audio et la gamme du groupe suivent.",
-                { if (d > -6) changer(m.copy(demiTons = d - 1, gamme = transposer(m.gamme, -1))) },
-                { if (d < 6) changer(m.copy(demiTons = d + 1, gamme = transposer(m.gamme, 1))) }
-            )
-        }
-        item { TempoDuMorceau(m, v.vitesse, changer) }
-        item { Titre("Structure") ; Aide("Pendant l'écoute, touche la partie au moment où elle commence.") }
-        for (ligne in STRUCTURE.chunked(3)) item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (nom in ligne) BoutonVerre(
-                    "+ $nom", 16.sp, Modifier.weight(1f).height(52.dp), teintes(Famille.STRUCTURE).seconde, 0.35f, 16.dp
-                ) { if (v.pret) changer(m.copy(reperes = (m.reperes + Repere(nom, position())).sortedBy { it.ms })) }
+            Ligne("Transposer", "Change l'audio et la gamme") {
+                PlusMoins(
+                    if (d > 0) "+$d" else if (d < 0) "−${-d}" else "0",
+                    { if (d > -6) changer(m.copy(demiTons = d - 1, gamme = transposer(m.gamme, -1))) },
+                    { if (d < 6) changer(m.copy(demiTons = d + 1, gamme = transposer(m.gamme, 1))) }
+                )
             }
         }
-        itemsIndexed(m.reperes) { i, r ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                BoutonVerre("${minutes(r.ms)}   ${r.nom}", 16.sp, Modifier.weight(1f).height(48.dp), rayon = 16.dp) { sauter(r.ms) }
-                BoutonVerre("✕", 16.sp, Modifier.size(48.dp), rayon = 16.dp) {
-                    changer(m.copy(reperes = m.reperes.filterIndexed { j, _ -> j != i }))
+        item { Ligne("Tempo") { TempoDuMorceau(m, v.vitesse, changer) } }
+        item { Ligne("Mesure", action = { changer(m.copy(mesure = if (m.mesure == 4) 3 else 4)) }) { Valeur("${m.mesure} temps") } }
+        item { Section("Structure : touche quand la partie commence") }
+        for (ligne in STRUCTURE.chunked(3)) item {
+            Row(Modifier.padding(12.dp, 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (nom in ligne) BoutonVerre(nom, 15.sp, Modifier.weight(1f).height(44.dp)) {
+                    if (v.pret) changer(m.copy(reperes = (m.reperes + Repere(nom, position())).sortedBy { it.ms }))
                 }
             }
         }
+        itemsIndexed(m.reperes) { i, r ->
+            Ligne(r.nom, action = { sauter(r.ms) }) {
+                Text(minutes(r.ms), color = Gris, fontSize = 15.sp)
+                Icone("✕", 15.sp, Gris) { changer(m.copy(reperes = m.reperes.filterIndexed { j, _ -> j != i })) }
+            }
+        }
         item {
-            Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val b = Modifier.weight(1f).height(48.dp)
-                BoutonVerre(if (v.import) "Import…" else "Changer le fichier", 14.sp, b, rayon = 16.dp) { if (!v.import) choisir() }
-                BoutonVerre("Retirer l'audio", 14.sp, b, rayon = 16.dp, action = retirer)
+            Row {
+                Lien(if (v.import) "Import…" else "Changer le fichier") { if (!v.import) choisir() }
+                Lien("Retirer l'audio", action = retirer)
             }
         }
     }
@@ -223,51 +217,37 @@ fun PanneauEcoute(
 private fun gammeVoisine(gamme: String, pas: Int) = if (gamme.isEmpty()) "Do" else transposer(gamme, pas)
 
 @Composable
-private fun Titre(texte: String) = Text(
-    texte, Modifier.padding(start = 6.dp, top = 4.dp), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold
-)
+private fun Valeur(texte: String) = Text(texte, Modifier.padding(end = 12.dp), color = Gris, fontSize = 16.sp)
 
 @Composable
-private fun Reglage(titre: String, valeur: String, detail: String, moins: () -> Unit, plus: () -> Unit) = Column(
-    Modifier.fillMaxWidth().verre(20.dp).padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)
-) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        BoutonVerre("−", 22.sp, Modifier.size(48.dp), rayon = 16.dp, action = moins)
-        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(titre, color = Color.White.copy(alpha = 0.8f), fontSize = 14.sp)
-            Text(valeur, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-        }
-        BoutonVerre("+", 22.sp, Modifier.size(48.dp), rayon = 16.dp, action = plus)
-    }
-    Aide(detail)
+private fun PlusMoins(valeur: String, moins: () -> Unit, plus: () -> Unit) {
+    Icone("−", 22.sp, Gris, moins)
+    Text(valeur, Modifier.width(48.dp), color = Color.White, fontSize = 17.sp, textAlign = TextAlign.Center)
+    Icone("+", 22.sp, Gris, plus)
 }
 
+/** Taper en rythme pendant l'écoute ; appui long pour effacer. */
 @Composable
 private fun TempoDuMorceau(m: Morceau, vitesse: Float, changer: (Morceau) -> Unit) {
     val tape = remember(vitesse) { TempoTape() }
     var reste by remember(vitesse) { mutableIntStateOf(0) }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        BoutonTempo(
-            when {
-                reste > 0 -> "encore $reste"
-                m.bpm > 0 -> "Tempo : ${m.bpm} BPM"
-                else -> "Tempo : tape en rythme"
-            },
-            Modifier.weight(1f).height(54.dp),
-            taper = { instant ->
-                // À 75 %, le temps tapé est plus long que dans l'original : on corrige.
-                val battement = tape.taper(instant)
-                if (battement != null) changer(m.copy(bpm = Math.round(60_000f / (battement * vitesse)).coerceIn(34, 240)))
-                reste = (TempoTape.MINIMUM - tape.compte).coerceAtLeast(0)
-            },
-            effacer = {
-                tape.effacer()
-                reste = 0
-                changer(m.copy(bpm = 0))
-            }
-        )
-        BoutonVerre("${m.mesure} temps", 15.sp, Modifier.width(92.dp).height(54.dp), rayon = 18.dp) {
-            changer(m.copy(mesure = if (m.mesure == 4) 3 else 4))
+    BoutonTempo(
+        when {
+            reste > 0 -> "encore $reste"
+            m.bpm > 0 -> "${m.bpm} BPM"
+            else -> "Tape ici"
+        },
+        Modifier.width(112.dp).height(42.dp),
+        taper = { instant ->
+            // À 75 %, le temps tapé est plus long que dans l'original : on corrige.
+            val battement = tape.taper(instant)
+            if (battement != null) changer(m.copy(bpm = Math.round(60_000f / (battement * vitesse)).coerceIn(34, 240)))
+            reste = (TempoTape.MINIMUM - tape.compte).coerceAtLeast(0)
+        },
+        effacer = {
+            tape.effacer()
+            reste = 0
+            changer(m.copy(bpm = 0))
         }
-    }
+    )
 }

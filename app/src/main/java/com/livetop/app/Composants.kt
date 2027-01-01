@@ -14,12 +14,15 @@ import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
@@ -41,22 +44,32 @@ private const val DOUBLE_APPUI_MS = 250L
 
 private enum class Appui { COURT, LONG, ANNULE }
 
+/** Barre de titre classique. */
 @Composable
-fun Barre(etat: String, couleur: Color, action: String, surAction: () -> Unit) = Row(
-    Modifier.fillMaxWidth().verre(20.dp).padding(start = 16.dp),
-    verticalAlignment = Alignment.CenterVertically
+fun Barre(titre: String, retour: (() -> Unit)? = null, point: Color? = null, fin: @Composable RowScope.() -> Unit = {}) = Row(
+    Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically
 ) {
-    Box(Modifier.size(10.dp).verre(5.dp, couleur, 1f))
+    if (retour != null) Icone("‹", 30.sp, action = retour)
+    if (point != null) Box(Modifier.padding(start = 6.dp, end = 10.dp).size(8.dp).aplat(4.dp, point, 1f))
     Text(
-        etat, Modifier.weight(1f).padding(start = 10.dp),
-        color = Color.White, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
+        titre, Modifier.weight(1f), color = Color.White, fontSize = if (retour != null) 19.sp else 15.sp,
+        fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis
     )
-    Text(
-        action,
-        Modifier.clickable(role = Role.Button, onClick = surAction).padding(horizontal = 18.dp, vertical = 12.dp),
-        color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium
-    )
+    fin()
 }
+
+/** Petit symbole à toucher, sans cadre. */
+@Composable
+fun Icone(symbole: String, taille: TextUnit = 20.sp, couleur: Color = Color.White, action: () -> Unit) = Box(
+    Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = action),
+    contentAlignment = Alignment.Center
+) { Text(symbole, color = couleur, fontSize = taille) }
+
+@Composable
+fun Lien(texte: String, couleur: Color = Gris, action: () -> Unit) = Text(
+    texte, Modifier.clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = action).padding(14.dp, 12.dp),
+    color = couleur, fontSize = 15.sp
+)
 
 /** Le mot surgit d'un flou, même si le même signal est envoyé deux fois. */
 @Composable
@@ -82,19 +95,19 @@ fun MotAnime(mot: String, numero: Int, taille: TextUnit) = AnimatedContent(
 @Composable
 fun BoutonVerre(
     texte: String, taille: TextUnit, modifier: Modifier,
-    teinte: Color = Color.White, force: Float = 0.10f, rayon: Dp = 22.dp, action: () -> Unit
+    teinte: Color = Color.White, force: Float = 0.07f, rayon: Dp = 14.dp, action: () -> Unit
 ) {
     val source = remember { MutableInteractionSource() }
     val appuye by source.collectIsPressedAsState()
     Box(
         modifier.enfonce(appuye)
-            .verre(rayon, teinte, if (appuye) force + 0.2f else force)
+            .aplat(rayon, teinte, if (appuye) force + 0.2f else force)
             .clickable(source, null, role = Role.Button, onClick = action)
             .padding(horizontal = 6.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
-            texte, color = Color.White, fontSize = taille, fontWeight = FontWeight.Bold,
+            texte, color = Color.White, fontSize = taille, fontWeight = FontWeight.Medium,
             textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis
         )
     }
@@ -134,12 +147,12 @@ fun BoutonSignal(
                 }
             }
             .enfonce(appuye)
-            .verre(22.dp, teinte, if (appuye) force + 0.2f else force)
+            .aplat(14.dp, teinte, if (appuye) force + 0.2f else force)
             .padding(horizontal = 6.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
-            texte, color = Color.White, fontSize = taille, fontWeight = FontWeight.Bold,
+            texte, color = Color.White, fontSize = taille, fontWeight = FontWeight.Medium,
             textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis
         )
     }
@@ -170,9 +183,9 @@ fun BoutonMaintenu(texte: String, modifier: Modifier, teinte: Color, debut: () -
                 }
             }
             .enfonce(appuye)
-            .verre(16.dp, teinte, if (appuye) 0.9f else 0.35f),
+            .aplat(22.dp, teinte, if (appuye) 1f else 0.25f),
         contentAlignment = Alignment.Center
-    ) { Text(texte, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold) }
+    ) { Text(texte, color = Color.White, fontSize = 14.sp) }
 }
 
 /** 1 appui : note. 2 appuis : note altérée. Appui long : gamme. Appui puis appui long : gamme altérée. */
@@ -215,9 +228,9 @@ fun BoutonNote(note: String, modifier: Modifier, envoyer: (String, Long) -> Unit
                 }
             }
             .enfonce(appuye)
-            .verre(22.dp, if (appuye) teintes(Famille.NOTE).vive else Color.White, if (appuye) 0.5f else 0.10f),
+            .aplat(14.dp, if (appuye) teintes(Famille.NOTE).vive else Color.White, if (appuye) 0.5f else 0.07f),
         contentAlignment = Alignment.Center
-    ) { Text(note, color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold) }
+    ) { Text(note, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Medium) }
 }
 
 /** Glisser vers le haut : plus fort. Vers le bas : plus doux. Simple appui : nuance. */
@@ -253,14 +266,14 @@ fun BoutonNuance(modifier: Modifier, envoyer: (String, Long) -> Unit) {
                 }
             }
             .enfonce(appuye)
-            .verre(26.dp, teintes(Famille.NUANCE).seconde, if (appuye) 0.70f else 0.50f)
+            .aplat(14.dp, teintes(Famille.NUANCE).seconde, if (appuye) 0.50f else 0.22f)
             .padding(vertical = 8.dp),
         verticalArrangement = Arrangement.SpaceBetween,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text("▲ plus fort", color = Color.White, fontSize = 14.sp)
-        Text("NUANCE", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-        Text("▼ plus doux", color = Color.White, fontSize = 14.sp)
+        Text("▲", color = teintes(Famille.NUANCE).vive, fontSize = 11.sp)
+        Text("Nuance", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+        Text("▼", color = teintes(Famille.NUANCE).vive, fontSize = 11.sp)
     }
 }
 
@@ -286,9 +299,9 @@ fun BoutonTempo(texte: String, modifier: Modifier, taper: (Long) -> Unit, efface
                 }
             }
             .enfonce(appuye)
-            .verre(18.dp, if (appuye) teintes(Famille.GAMME).vive else Color.White, if (appuye) 0.5f else 0.10f),
+            .aplat(14.dp, if (appuye) teintes(Famille.GAMME).vive else Color.White, if (appuye) 0.5f else 0.07f),
         contentAlignment = Alignment.Center
-    ) { Text(texte, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
+    ) { Text(texte, color = Color.White, fontSize = 15.sp, maxLines = 1) }
 }
 
 private suspend fun AwaitPointerEventScope.typeAppui(duree: Long = APPUI_LONG_MS): Appui =

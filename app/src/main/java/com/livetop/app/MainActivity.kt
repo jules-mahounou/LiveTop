@@ -136,7 +136,7 @@ class MainActivity : ComponentActivity(), ActionsChef {
         chargement = !voix.complet
         utiliserMesAffaires()
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme(primary = teintes(Famille.REPOS).vive, background = Nuit, surface = Nuit)) {
+            MaterialTheme(colorScheme = darkColorScheme(primary = Bleu, background = Fond, surface = Fond)) {
                 Surface(Modifier.fillMaxSize()) {
                     if (panneau == null) Scene() else Panneaux()
                     if (chargement) LaunchedEffect(progres) {
@@ -454,7 +454,7 @@ class MainActivity : ComponentActivity(), ActionsChef {
     private fun texteTempo() = when {
         frappes in 1 until TempoTape.MINIMUM -> "encore ${TempoTape.MINIMUM - frappes}"
         battement > 0 -> "${bpm(battement)} BPM"
-        else -> "Tempo ×4"
+        else -> "Tempo"
     }
 
     private fun etatScene() = EtatScene(

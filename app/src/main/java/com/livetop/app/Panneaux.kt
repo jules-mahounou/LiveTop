@@ -1,6 +1,7 @@
 package com.livetop.app
 
 import android.view.KeyEvent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -12,13 +13,13 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -34,33 +35,50 @@ enum class ActionPedale(val nom: String, val parDefaut: Int = 0) {
 }
 
 @Composable
-fun Panneau(titre: String, retour: () -> Unit, contenu: @Composable ColumnScope.() -> Unit) {
-    val temps = horloge()
-    Box(Modifier.fillMaxSize()) {
-        FondAnime(Famille.REPOS, temps, 0.6f)
-        Column(
-            Modifier.fillMaxSize().cadre().padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Barre(titre, teintes(Famille.REPOS).vive, "Retour", retour)
-            contenu()
-        }
-    }
+fun Panneau(titre: String, retour: () -> Unit, contenu: @Composable ColumnScope.() -> Unit) = Column(
+    Modifier.fillMaxSize().background(Fond).cadre().padding(horizontal = 12.dp)
+) {
+    Barre(titre, retour)
+    contenu()
 }
+
+/** Ligne de liste classique. */
+@Composable
+fun Ligne(
+    titre: String, detail: String = "", couleur: Color = Color.White, action: (() -> Unit)? = null,
+    fin: @Composable RowScope.() -> Unit = {}
+) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp)
+            .then(if (action != null) Modifier.clickable(onClick = action) else Modifier)
+            .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(titre, color = couleur, fontSize = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (detail.isNotEmpty()) Text(detail, color = Gris, fontSize = 14.sp)
+        }
+        fin()
+    }
+    Trait()
+}
+
+@Composable
+fun Section(texte: String) =
+    Text(texte, Modifier.padding(start = 12.dp, top = 22.dp, bottom = 4.dp), color = Bleu, fontSize = 14.sp)
 
 /** Liste qui défile sous l'en-tête fixe du panneau. */
 @Composable
 fun ColumnScope.Liste(
-    verticalArrangement: Arrangement.Vertical, etat: LazyListState = rememberLazyListState(),
+    etat: LazyListState = rememberLazyListState(),
     contenu: LazyListScope.() -> Unit
 ) = LazyColumn(
-    Modifier.weight(1f).fonduSousEnTete { etat.canScrollBackward }, etat,
-    verticalArrangement = verticalArrangement, content = contenu
+    Modifier.weight(1f).fonduSousEnTete { etat.canScrollBackward }, etat, content = contenu
 )
 
 @Composable
 fun Aide(texte: String) =
-    Text(texte, Modifier.padding(horizontal = 6.dp), color = Color.White.copy(alpha = 0.8f), fontSize = 15.sp)
+    Text(texte, Modifier.padding(horizontal = 12.dp, vertical = 6.dp), color = Gris, fontSize = 14.sp)
 
 // ---------- Morceaux ----------
 
@@ -72,38 +90,18 @@ fun PanneauMorceaux(
     // Indice modifié, -1 pour un nouveau morceau.
     var edite by remember { mutableStateOf<Int?>(null) }
     Panneau("Morceaux", retour) {
-        Aide(if (surScene) "Touche un morceau pour le lancer chez tout le monde." else "Touche un morceau pour le modifier, ♫ pour travailler avec l'audio d'origine.")
-        Liste(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Liste {
             itemsIndexed(morceaux) { i, m ->
-                Row(
-                    Modifier.fillMaxWidth()
-                        .verre(20.dp, if (m == enCours) teintes(Famille.REPOS).vive else Color.White, if (m == enCours) 0.35f else 0.08f)
-                        .clickable { if (surScene) lancer(m) else edite = i }
-                        .padding(8.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
+                Ligne(
+                    m.titre, m.resume, if (m == enCours) Bleu else Color.White,
+                    action = { if (surScene) lancer(m) else edite = i }
                 ) {
-                    Column(Modifier.weight(1f).padding(start = 8.dp)) {
-                        Text(
-                            "${i + 1}. ${m.titre}", color = Color.White, fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis
-                        )
-                        if (m.resume.isNotEmpty()) Text(m.resume, color = Color.White.copy(alpha = 0.8f), fontSize = 14.sp)
-                    }
-                    if (!surScene) BoutonVerre(
-                        "♫", 20.sp, Modifier.size(48.dp),
-                        if (m.audio.isEmpty()) Color.White else teintes(Famille.GAMME).seconde,
-                        if (m.audio.isEmpty()) 0.10f else 0.50f, 16.dp
-                    ) { ecouter(i) }
-                    if (i > 0) BoutonVerre("↑", 18.sp, Modifier.size(48.dp), rayon = 16.dp) {
-                        changer(morceaux.toMutableList().apply { add(i - 1, removeAt(i)) })
-                    }
-                    if (surScene) BoutonVerre("✎", 18.sp, Modifier.size(48.dp), rayon = 16.dp) { edite = i }
+                    if (surScene) Icone("✎", 18.sp, Gris) { edite = i }
+                    else Icone("♫", 20.sp, if (m.audio.isEmpty()) Gris else Bleu) { ecouter(i) }
                 }
             }
+            item { Ligne("+ Ajouter", couleur = Bleu, action = { edite = -1 }) }
         }
-        BoutonVerre(
-            "+ Ajouter un morceau", 18.sp, Modifier.fillMaxWidth().height(60.dp), teintes(Famille.REPOS).vive, 0.35f
-        ) { edite = -1 }
     }
     edite?.let { i ->
         FicheMorceau(
@@ -116,13 +114,17 @@ fun PanneauMorceaux(
                 changer(morceaux.filterIndexed { j, _ -> j != i })
                 edite = null
             },
+            monter = if (i > 0) ({
+                changer(morceaux.toMutableList().apply { add(i - 1, removeAt(i)) })
+                edite = null
+            }) else null,
             fermer = { edite = null }
         )
     }
 }
 
 @Composable
-private fun FicheMorceau(m: Morceau?, garder: (Morceau) -> Unit, supprimer: () -> Unit, fermer: () -> Unit) {
+private fun FicheMorceau(m: Morceau?, garder: (Morceau) -> Unit, supprimer: () -> Unit, monter: (() -> Unit)?, fermer: () -> Unit) {
     var titre by remember { mutableStateOf(m?.titre ?: "") }
     var gamme by remember { mutableStateOf(m?.gamme ?: "") }
     var tempo by remember { mutableStateOf(m?.bpm?.takeIf { it > 0 }?.toString() ?: "") }
@@ -146,12 +148,15 @@ private fun FicheMorceau(m: Morceau?, garder: (Morceau) -> Unit, supprimer: () -
                     TextButton({ decaler(1) }) { Text("›", fontSize = 28.sp) }
                 }
                 OutlinedTextField(
-                    tempo, { tempo = it.filter(Char::isDigit).take(3) }, label = { Text("Tempo, de 34 à 240") },
+                    tempo, { tempo = it.filter(Char::isDigit).take(3) }, label = { Text("Tempo (34 à 240)") },
                     singleLine = true, isError = !tempoValide,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                 )
-                TextButton({ mesure = if (mesure == 4) 3 else 4 }) { Text("Mesure à $mesure temps (toucher pour changer)") }
-                if (m != null) TextButton(supprimer) { Text("Supprimer ce morceau", color = teintes(Famille.BLOCAGE).vive) }
+                TextButton({ mesure = if (mesure == 4) 3 else 4 }) { Text("Mesure : $mesure temps") }
+                Row {
+                    if (monter != null) TextButton(monter) { Text("↑ Monter") }
+                    if (m != null) TextButton(supprimer) { Text("Supprimer", color = teintes(Famille.BLOCAGE).vive) }
+                }
             }
         },
         confirmButton = {
@@ -187,44 +192,23 @@ fun PanneauReglages(
     basculerVoix: () -> Unit, basculerBattement: () -> Unit, apprendre: (ActionPedale?) -> Unit,
     ouvrirMorceaux: () -> Unit, ouvrirVoix: () -> Unit, retour: () -> Unit
 ) = Panneau("Préparer le concert", retour) {
-    Liste(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                val m = Modifier.weight(1f).height(72.dp)
-                BoutonVerre("Morceaux", 18.sp, m, teintes(Famille.REPOS).vive, 0.35f, action = ouvrirMorceaux)
-                BoutonVerre("Voix du groupe", 18.sp, m, teintes(Famille.GAMME).seconde, 0.35f, action = ouvrirVoix)
-            }
-        }
-        item { Bascule("Ma voix", "Le chef entend les mots. Sinon, son téléphone vibre.", maVoix, basculerVoix) }
-        item {
-            Bascule(
-                "Battement visuel",
-                "Tous les écrans pulsent au tempo. Il se recale chaque fois que tu appuies sur le 1.",
-                battementVisuel, basculerBattement
-            )
-        }
-        item {
-            Text(
-                "Pédale Bluetooth", Modifier.padding(start = 6.dp, top = 10.dp),
-                color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold
-            )
-        }
-        item { Aide("Connecte-la dans les réglages Bluetooth du téléphone. Touche une action, puis appuie sur la pédale.") }
+    Liste {
+        item { Ligne("Morceaux", action = ouvrirMorceaux) { Text("›", Modifier.padding(end = 12.dp), color = Gris, fontSize = 22.sp) } }
+        item { Ligne("Voix du groupe", action = ouvrirVoix) { Text("›", Modifier.padding(end = 12.dp), color = Gris, fontSize = 22.sp) } }
+        item { Ligne("M'annoncer les mots", if (maVoix) "" else "Ton téléphone vibre", action = basculerVoix) { Switch(maVoix, { basculerVoix() }) } }
+        item { Ligne("Battement visuel", action = basculerBattement) { Switch(battementVisuel, { basculerBattement() }) } }
+        item { Section("Pédale Bluetooth") }
         items(ActionPedale.entries) { a ->
             val attente = apprentissage == a
-            Row(
-                Modifier.fillMaxWidth().verre(18.dp).padding(8.dp), verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(a.nom, Modifier.weight(1f).padding(start = 8.dp), color = Color.White, fontSize = 17.sp)
-                BoutonVerre(
+            Ligne(a.nom, action = { apprendre(if (attente) null else a) }) {
+                Text(
                     when {
-                        attente -> "Appuie…"
-                        touches[a] == null -> "Associer"
+                        attente -> "Appuie sur la pédale"
+                        touches[a] == null -> "—"
                         else -> nomTouche(touches.getValue(a))
                     },
-                    14.sp, Modifier.width(136.dp).height(46.dp),
-                    if (attente) teintes(Famille.NUANCE).seconde else Color.White, if (attente) 0.6f else 0.10f, 16.dp
-                ) { apprendre(if (attente) null else a) }
+                    Modifier.padding(end = 12.dp), color = if (attente) teintes(Famille.NUANCE).vive else Gris, fontSize = 15.sp
+                )
             }
         }
     }
@@ -232,20 +216,6 @@ fun PanneauReglages(
 
 private fun nomTouche(code: Int) =
     KeyEvent.keyCodeToString(code).removePrefix("KEYCODE_").replace('_', ' ').lowercase()
-
-@Composable
-private fun Bascule(titre: String, detail: String, actif: Boolean, action: () -> Unit) = Row(
-    Modifier.fillMaxWidth().verre(20.dp).padding(12.dp), verticalAlignment = Alignment.CenterVertically
-) {
-    Column(Modifier.weight(1f).padding(end = 10.dp)) {
-        Text(titre, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        Text(detail, color = Color.White.copy(alpha = 0.8f), fontSize = 14.sp)
-    }
-    BoutonVerre(
-        if (actif) "Oui" else "Non", 16.sp, Modifier.width(72.dp).height(48.dp),
-        if (actif) teintes(Famille.RELANCE).seconde else Color.White, if (actif) 0.55f else 0.10f, 16.dp, action
-    )
-}
 
 // ---------- Voix du groupe ----------
 
@@ -255,26 +225,17 @@ fun PanneauVoix(
     debut: (String) -> Unit, fin: () -> Unit, ecouter: (String) -> Unit, effacer: (String) -> Unit, retour: () -> Unit,
     etat: LazyListState = rememberLazyListState()
 ) = Panneau("Voix du groupe", retour) {
-    Aide("Maintiens « Parler », dis le mot dans ta langue, puis relâche. Les musiciens le recevront tout seuls. Sans enregistrement, la voix du téléphone reste.")
-    if (avis.isNotEmpty()) Text(avis, Modifier.padding(horizontal = 6.dp), color = teintes(Famille.NUANCE).vive, fontSize = 15.sp)
-    Liste(verticalArrangement = Arrangement.spacedBy(8.dp), etat) {
+    if (avis.isNotEmpty()) Text(avis, Modifier.padding(12.dp, 6.dp), color = teintes(Famille.NUANCE).vive, fontSize = 14.sp)
+    else Aide("Maintiens ● et parle.")
+    Liste(etat) {
         items(mots, key = { it }) { mot ->
-            Row(
-                Modifier.fillMaxWidth().verre(18.dp).padding(8.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    afficher(mot), Modifier.weight(1f).padding(start = 8.dp), color = Color.White, fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis
-                )
-                if (mot in enregistres) {
-                    BoutonVerre("▶", 16.sp, Modifier.size(46.dp), teintes(Famille.RELANCE).seconde, 0.45f, 16.dp) { ecouter(mot) }
-                    BoutonVerre("✕", 16.sp, Modifier.size(46.dp), rayon = 16.dp) { effacer(mot) }
+            val fait = mot in enregistres
+            Ligne(afficher(mot)) {
+                if (fait) {
+                    Icone("✕", 16.sp, Gris) { effacer(mot) }
+                    Icone("▶", 16.sp, teintes(Famille.RELANCE).vive) { ecouter(mot) }
                 }
-                BoutonMaintenu(
-                    if (enCours == mot) "● Parle" else "Parler", Modifier.width(84.dp).height(46.dp),
-                    teintes(Famille.BLOCAGE).seconde, { debut(mot) }, fin
-                )
+                BoutonMaintenu("●", Modifier.size(44.dp), teintes(Famille.BLOCAGE).vive, { debut(mot) }, fin)
             }
         }
     }

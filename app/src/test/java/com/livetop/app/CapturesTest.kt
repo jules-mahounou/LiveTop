@@ -16,7 +16,9 @@ import org.robolectric.annotation.GraphicsMode
 class CapturesTest {
     private fun capturer(nom: String, contenu: @Composable () -> Unit) =
         captureRoboImage("build/captures/$nom.png") {
-            CompositionLocalProvider(LocalTempsFige provides 3f, content = contenu)
+            CompositionLocalProvider(LocalTempsFige provides 3f) {
+                androidx.compose.material3.MaterialTheme(androidx.compose.material3.darkColorScheme(primary = Bleu), content = contenu)
+            }
         }
 
     private val morceaux = listOf(Morceau("Louange du matin", "Fa", 96, audio = "x", demiTons = -2, reperes = listOf(Repere("Intro", 0), Repere("Couplet", 14_000), Repere("Refrain", 46_000), Repere("Couplet", 78_000))), Morceau("Valse du port", "Si bémol", 140, 3), Morceau("Final"))
@@ -38,7 +40,7 @@ class CapturesTest {
     @Test fun chefNotes() = capturer("03-chef-notes") { EcranChef(vue, actions) }
     @Test fun chefStructure() = capturer("04-chef-structure") { EcranChef(vue.copy(signal = BLOQUEZ, bloque = true), actions, 1) }
     @Test fun chefMots() = capturer("05-chef-mots") { EcranChef(vue.copy(signal = "On rallonge", destinataire = "Basse"), actions, 2) }
-    @Test fun chefVide() = capturer("06-chef-vide") { EcranChef(VueChef(tempo = "Tempo ×4"), actions) }
+    @Test fun chefVide() = capturer("06-chef-vide") { EcranChef(VueChef(tempo = "Tempo"), actions) }
     @Test fun gammeSib() = musicien("07-gamme", gamme("Si bémol"), reponse = REP_OK)
     @Test fun solo() = musicien("08-solo", soloDe("Percussions"))
     @Test fun decompte() = musicien("09-decompte", "Refrain", decompte = "3")
