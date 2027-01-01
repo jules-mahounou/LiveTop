@@ -22,6 +22,7 @@ Tous les téléphones doivent avoir la même version.
 - **Viser un rôle** : toucher « Basse », puis une nuance, une note ou un mot. La cible ne sert qu'une fois. Les gammes, la structure, Bloquer et Relancer vont toujours à tous. Viser « Guitare » puis Solo annonce « Solo guitare » à tout le groupe.
 - **Nuance** : glisser vers le haut (plus fort) ou vers le bas (plus doux).
 - **Mots** : appui long pour retirer un mot.
+- **Audio d'origine** : dans « Préparer le concert », Morceaux, toucher ♫. Le fichier reste sur le téléphone du chef ; les musiciens reçoivent la gamme, le tempo et la structure.
 - **Voix du groupe** : les enregistrements sont copiés tout seuls sur les téléphones des musiciens.
 
 ## Si le téléphone du chef s'éteint

@@ -1,6 +1,7 @@
 package com.livetop.app
 
 import android.view.KeyEvent
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -30,7 +31,7 @@ enum class ActionPedale(val nom: String, val parDefaut: Int = 0) {
 }
 
 @Composable
-private fun Panneau(titre: String, retour: () -> Unit, contenu: @Composable ColumnScope.() -> Unit) {
+fun Panneau(titre: String, retour: () -> Unit, contenu: @Composable ColumnScope.() -> Unit) {
     val temps = horloge()
     Box(Modifier.fillMaxSize()) {
         FondAnime(Famille.REPOS, temps, 0.6f)
@@ -45,7 +46,7 @@ private fun Panneau(titre: String, retour: () -> Unit, contenu: @Composable Colu
 }
 
 @Composable
-private fun Aide(texte: String) =
+fun Aide(texte: String) =
     Text(texte, Modifier.padding(horizontal = 6.dp), color = Color.White.copy(alpha = 0.8f), fontSize = 15.sp)
 
 // ---------- Morceaux ----------
@@ -53,34 +54,37 @@ private fun Aide(texte: String) =
 @Composable
 fun PanneauMorceaux(
     morceaux: List<Morceau>, enCours: Morceau?, surScene: Boolean,
-    lancer: (Morceau) -> Unit, changer: (List<Morceau>) -> Unit, retour: () -> Unit
+    lancer: (Morceau) -> Unit, changer: (List<Morceau>) -> Unit, ecouter: (Int) -> Unit, retour: () -> Unit
 ) {
     // Indice modifié, -1 pour un nouveau morceau.
     var edite by remember { mutableStateOf<Int?>(null) }
     Panneau("Morceaux", retour) {
-        Aide(if (surScene) "Touche un morceau pour le lancer chez tout le monde." else "Prépare la liste du concert, dans l'ordre.")
+        Aide(if (surScene) "Touche un morceau pour le lancer chez tout le monde." else "Touche un morceau pour le modifier, ♫ pour travailler avec l'audio d'origine.")
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             itemsIndexed(morceaux) { i, m ->
                 Row(
                     Modifier.fillMaxWidth()
                         .verre(20.dp, if (m == enCours) teintes(Famille.REPOS).vive else Color.White, if (m == enCours) 0.35f else 0.08f)
+                        .clickable { if (surScene) lancer(m) else edite = i }
                         .padding(8.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Column(Modifier.weight(1f).padding(start = 8.dp)) {
                         Text(
                             "${i + 1}. ${m.titre}", color = Color.White, fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis
+                            fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis
                         )
                         if (m.resume.isNotEmpty()) Text(m.resume, color = Color.White.copy(alpha = 0.8f), fontSize = 14.sp)
                     }
-                    if (surScene) BoutonVerre(
-                        "Lancer", 15.sp, Modifier.width(76.dp).height(48.dp), teintes(Famille.RELANCE).seconde, 0.45f, 16.dp
-                    ) { lancer(m) }
+                    if (!surScene) BoutonVerre(
+                        "♫", 20.sp, Modifier.size(48.dp),
+                        if (m.audio.isEmpty()) Color.White else teintes(Famille.GAMME).seconde,
+                        if (m.audio.isEmpty()) 0.10f else 0.50f, 16.dp
+                    ) { ecouter(i) }
                     if (i > 0) BoutonVerre("↑", 18.sp, Modifier.size(48.dp), rayon = 16.dp) {
                         changer(morceaux.toMutableList().apply { add(i - 1, removeAt(i)) })
                     }
-                    BoutonVerre("✎", 18.sp, Modifier.size(48.dp), rayon = 16.dp) { edite = i }
+                    if (surScene) BoutonVerre("✎", 18.sp, Modifier.size(48.dp), rayon = 16.dp) { edite = i }
                 }
             }
         }
@@ -139,7 +143,7 @@ private fun FicheMorceau(m: Morceau?, garder: (Morceau) -> Unit, supprimer: () -
         },
         confirmButton = {
             TextButton(
-                { garder(Morceau(titre.trim(), gamme, bpm ?: 0, mesure)) }, enabled = titre.isNotBlank() && tempoValide
+                { garder((m ?: Morceau("")).copy(titre = titre.trim(), gamme = gamme, bpm = bpm ?: 0, mesure = mesure)) }, enabled = titre.isNotBlank() && tempoValide
             ) { Text("Garder") }
         },
         dismissButton = { TextButton(fermer) { Text("Annuler") } }

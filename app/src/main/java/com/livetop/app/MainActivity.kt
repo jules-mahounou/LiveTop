@@ -31,9 +31,10 @@ import java.io.IOException
 import java.net.Inet4Address
 import java.net.InetSocketAddress
 import java.net.Socket
+import kotlin.concurrent.thread
 
 private enum class Ecran { ACCUEIL, ROLE, CHEF, MUSICIEN }
-private enum class Panneau { REGLAGES, MORCEAUX, VOIX }
+private enum class Page { REGLAGES, MORCEAUX, VOIX, ECOUTE }
 
 class MainActivity : ComponentActivity(), ActionsChef {
     private var chef: SceneChef? = null
@@ -45,7 +46,7 @@ class MainActivity : ComponentActivity(), ActionsChef {
     private val reglages by lazy { getSharedPreferences("reglages", MODE_PRIVATE) }
 
     private var ecran by mutableStateOf(Ecran.ACCUEIL)
-    private var panneau by mutableStateOf<Panneau?>(null)
+    private var panneau by mutableStateOf<Page?>(null)
     private var demandeQuitter by mutableStateOf(false)
     private var demandeReprise by mutableStateOf(false)
     private var nouveauMot by mutableStateOf(false)
@@ -82,7 +83,7 @@ class MainActivity : ComponentActivity(), ActionsChef {
     // Carnet et voix : les miens, ou ceux reçus du chef quand je reprends sa scène
     private var carnet by mutableStateOf(Carnet())
     private var emprunte by mutableStateOf(false)
-    private var carnetRecu: Carnet? = null
+    private var carnetRecu by mutableStateOf<Carnet?>(null)
     private val mesVoix by lazy { VoixGroupe(File(filesDir, "groupe")) }
     private val voixRecues by lazy { VoixGroupe(File(filesDir, "recu")) }
     private val voixActives get() = if (emprunte) voixRecues else mesVoix
@@ -99,6 +100,16 @@ class MainActivity : ComponentActivity(), ActionsChef {
 
     private val demanderMicro = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         avisVoix = if (ok) "C'est bon, maintiens « Parler »." else "Sans le micro, impossible d'enregistrer. Autorise-le dans les réglages du téléphone."
+    }
+
+    // Écoute de l'original
+    private val lecteur = Lecteur()
+    private var ecoute = -1
+    private var importEnCours by mutableStateOf(false)
+    private var avisEcoute by mutableStateOf("")
+    private val dossierAudio by lazy { File(filesDir, "audio") }
+    private val choisirAudio = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) importer(uri)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -142,12 +153,14 @@ class MainActivity : ComponentActivity(), ActionsChef {
 
     override fun onStop() {
         finEnregistrement()
+        lecteur.pause()
         super.onStop()
     }
 
     override fun onDestroy() {
         quitterScene()
         voix.fermer()
+        lecteur.fermer()
         super.onDestroy()
     }
 
@@ -162,23 +175,39 @@ class MainActivity : ComponentActivity(), ActionsChef {
         Ecran.ROLE -> ChoixRole(reglages.getString("role", null), ::rejoindre) { ecran = Ecran.ACCUEIL }
         Ecran.CHEF -> EcranChef(vueChef(), this)
         Ecran.MUSICIEN -> EcranMusicien(
-            connecte, role, signal, numero, decompte, etatRecu, maReponse,
+            connecte, role, signal, numero, decompte, etatRecu,
+            carnetRecu?.morceaux?.firstOrNull { it.affichage == etatRecu.morceau }?.structure ?: "", maReponse,
             repondre = ::repondre, reprendre = { demandeReprise = true }, quitter = ::quitter
         )
     }
 
     @Composable
     private fun Panneaux() = when (panneau) {
-        Panneau.MORCEAUX -> PanneauMorceaux(
+        Page.MORCEAUX -> PanneauMorceaux(
             carnet.morceaux, morceau, ecran == Ecran.CHEF,
             lancer = { panneau = null; lancer(it) },
-            changer = { garderCarnet(carnet.copy(morceaux = it)) }, retour = ::reculer
+            changer = { garderCarnet(carnet.copy(morceaux = it)) }, ecouter = ::ouvrirEcoute, retour = ::reculer
         )
-        Panneau.VOIX -> PanneauVoix(
+        Page.VOIX -> PanneauVoix(
             aEnregistrer(), enregistres, motEnregistre, avisVoix,
             debut = ::debutEnregistrement, fin = ::finEnregistrement,
             ecouter = { voix.dire(it) }, effacer = ::effacerVoix, retour = ::reculer
         )
+        Page.ECOUTE -> carnet.morceaux.getOrNull(ecoute)?.let { m ->
+            PanneauEcoute(
+                VueEcoute(
+                    m, lecteur.pret, lecteur.enLecture, lecteur.vitesse, lecteur.duree, importEnCours,
+                    avisEcoute.ifEmpty { lecteur.erreur }
+                ),
+                position = { lecteur.position }, changer = ::changerEcoute,
+                choisir = { choisirAudio.launch(arrayOf("audio/*")) },
+                retirer = {
+                    lecteur.fermer()
+                    changerEcoute(m.copy(audio = "", demiTons = 0))
+                },
+                basculer = lecteur::basculer, aller = lecteur::aller, vitesse = { lecteur.regler(it) }, retour = ::reculer
+            )
+        }
         else -> PanneauReglages(
             maVoix, battementVisuel, touches, apprentissage,
             basculerVoix = {
@@ -191,16 +220,21 @@ class MainActivity : ComponentActivity(), ActionsChef {
                 publierEtat()
             },
             apprendre = { apprentissage = it },
-            ouvrirMorceaux = { panneau = Panneau.MORCEAUX },
-            ouvrirVoix = { avisVoix = ""; panneau = Panneau.VOIX },
+            ouvrirMorceaux = { panneau = Page.MORCEAUX },
+            ouvrirVoix = { avisVoix = ""; panneau = Page.VOIX },
             retour = ::reculer
         )
     }
 
     private fun reculer() {
         when {
-            panneau == Panneau.VOIX -> panneau = Panneau.REGLAGES
-            panneau == Panneau.MORCEAUX && ecran != Ecran.CHEF -> panneau = Panneau.REGLAGES
+            panneau == Page.ECOUTE -> {
+                lecteur.fermer()
+                garderCarnet(carnet)
+                panneau = Page.MORCEAUX
+            }
+            panneau == Page.VOIX -> panneau = Page.REGLAGES
+            panneau == Page.MORCEAUX && ecran != Ecran.CHEF -> panneau = Page.REGLAGES
             panneau != null -> panneau = null
             ecran == Ecran.ROLE -> ecran = Ecran.ACCUEIL
             else -> demandeQuitter = true
@@ -215,8 +249,8 @@ class MainActivity : ComponentActivity(), ActionsChef {
         else -> ""
     }
 
-    override fun ouvrirMorceaux() { panneau = Panneau.MORCEAUX }
-    override fun ouvrirReglages() { panneau = Panneau.REGLAGES }
+    override fun ouvrirMorceaux() { panneau = Page.MORCEAUX }
+    override fun ouvrirReglages() { panneau = Page.REGLAGES }
     override fun quitter() { demandeQuitter = true }
     override fun ajouterMot() { nouveauMot = true }
     override fun retirerMot(mot: String) { motARetirer = mot }
@@ -227,7 +261,7 @@ class MainActivity : ComponentActivity(), ActionsChef {
         val scene = SceneChef(
             surPresences = { p -> runOnUiThread { noterPresences(p) } },
             surReponse = { id, r -> runOnUiThread { noterReponse(id, r) } },
-            preparerPaquet = { Paquet(carnet.enJson(), voixActives.lire(aEnregistrer())) }
+            preparerPaquet = { Paquet(carnet.sansAudio().enJson(), voixActives.lire(aEnregistrer())) }
         )
         try {
             scene.ouvrir()
@@ -291,7 +325,7 @@ class MainActivity : ComponentActivity(), ActionsChef {
         battement = etat.battement
         mesure = etat.mesure
         phase = etat.phase
-        morceau = carnet.morceaux.firstOrNull { titreAffiche(it) == etat.morceau }
+        morceau = carnet.morceaux.firstOrNull { it.affichage == etat.morceau }
         publierEtat()
     }
 
@@ -419,14 +453,12 @@ class MainActivity : ComponentActivity(), ActionsChef {
 
     private fun texteTempo() = when {
         frappes in 1 until TempoTape.MINIMUM -> "encore ${TempoTape.MINIMUM - frappes}"
-        battement > 0 -> "♩ ${bpm(battement)}"
+        battement > 0 -> "${bpm(battement)} BPM"
         else -> "Tempo ×4"
     }
 
-    private fun titreAffiche(m: Morceau) = listOf(m.titre, m.resume).filter(String::isNotEmpty).joinToString("  ·  ")
-
     private fun etatScene() = EtatScene(
-        battement, if (battementVisuel) phase else 0, mesure, versionPaquet, morceau?.let(::titreAffiche) ?: ""
+        battement, if (battementVisuel) phase else 0, mesure, versionPaquet, morceau?.affichage ?: ""
     )
 
     private fun publierEtat() { chef?.etat = etatScene() }
@@ -507,9 +539,65 @@ class MainActivity : ComponentActivity(), ActionsChef {
     private fun garderCarnet(c: Carnet) {
         carnet = c
         // Le carnet d'un autre chef ne remplace jamais le mien.
-        if (!emprunte) reglages.edit().putString("carnet", c.enJson()).apply()
+        if (!emprunte) {
+            reglages.edit().putString("carnet", c.enJson()).apply()
+            // Un morceau supprimé ou changé ne laisse pas son audio derrière lui.
+            val utiles = c.morceaux.map { it.audio }
+            dossierAudio.listFiles()?.filter { it.name !in utiles }?.forEach { it.delete() }
+        }
         rafraichirVoix()
         nouveauPaquet()
+    }
+
+    private fun ouvrirEcoute(i: Int) {
+        val m = carnet.morceaux.getOrNull(i) ?: return
+        ecoute = i
+        avisEcoute = ""
+        voix.taire()
+        if (m.audio.isNotEmpty()) lecteur.ouvrir(File(dossierAudio, m.audio), m.demiTons)
+        panneau = Page.ECOUTE
+    }
+
+    /** Garde tout de suite le réglage ; les voix et les musiciens sont mis à jour en quittant la page. */
+    private fun changerEcoute(m: Morceau) {
+        val avant = carnet.morceaux.getOrNull(ecoute) ?: return
+        carnet = carnet.copy(morceaux = carnet.morceaux.toMutableList().apply { this[ecoute] = m })
+        if (!emprunte) reglages.edit().putString("carnet", carnet.enJson()).apply()
+        if (m.demiTons != avant.demiTons) lecteur.regler(decalage = m.demiTons)
+    }
+
+    private fun importer(uri: android.net.Uri) {
+        val i = ecoute
+        importEnCours = true
+        avisEcoute = ""
+        lecteur.fermer()
+        thread {
+            val nom = java.util.UUID.randomUUID().toString()
+            val copie = File(dossierAudio, nom)
+            val ok = try {
+                dossierAudio.mkdirs()
+                contentResolver.openInputStream(uri)?.use { entree -> copie.outputStream().use { entree.copyTo(it) } } != null
+            } catch (_: IOException) {
+                false
+            } catch (_: SecurityException) {
+                false
+            }
+            if (!ok) copie.delete()
+            runOnUiThread {
+                importEnCours = false
+                val m = carnet.morceaux.getOrNull(i)
+                if (isDestroyed || panneau != Page.ECOUTE || ecoute != i || m == null) {
+                    copie.delete()
+                } else if (ok) {
+                    // Nouveau fichier : les anciens repères ne tombent plus au bon endroit.
+                    changerEcoute(m.copy(audio = nom, demiTons = 0, reperes = emptyList()))
+                    lecteur.ouvrir(copie, 0)
+                } else {
+                    avisEcoute = "Impossible de copier ce fichier. Vérifie la place libre sur le téléphone."
+                    if (m.audio.isNotEmpty()) lecteur.ouvrir(File(dossierAudio, m.audio), m.demiTons)
+                }
+            }
+        }
     }
 
     /** Les musiciens voient la nouvelle version dans l'état et viennent la chercher. */

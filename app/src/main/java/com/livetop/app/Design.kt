@@ -45,7 +45,7 @@ fun teintes(f: Famille) = when (f) {
     Famille.GAMME -> Teintes(Color(0xFFB46BFF), Color(0xFFFF4FA3))
     Famille.NUANCE -> Teintes(Color(0xFFFFB13B), Color(0xFFFF6A2B))
     Famille.BLOCAGE -> Teintes(Color(0xFFFF3B4E), Color(0xFFC4002F))
-    Famille.RELANCE -> Teintes(Color(0xFFA6F03C), Color(0xFF17B65A))
+    Famille.RELANCE -> Teintes(Color(0xFF4CC23A), Color(0xFF12994A))
     Famille.STRUCTURE -> Teintes(Color(0xFF2FE6D0), Color(0xFF0E8FA8))
     Famille.MOT -> Teintes(Color(0xFFE8ECFF), Color(0xFF7C8BC9))
 }

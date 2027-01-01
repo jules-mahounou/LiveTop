@@ -196,11 +196,10 @@ fun EcranChef(v: VueChef, a: ActionsChef, pageInitiale: Int = 0) {
                     if (r.nombre > 1) "${r.role} ×${r.nombre}" else r.role, r.reponse, v.cible == r.role
                 ) { a.viser(r.role) }
             }
-            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                Sphere(f, v.numero, temps, Modifier.fillMaxSize())
+            Box(Modifier.fillMaxWidth().height(70.dp), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     if (v.destinataire != null) Text("→ ${v.destinataire}", color = Color.White, fontSize = 15.sp)
-                    if (v.decompte.isNotEmpty()) MotAnime(v.decompte, v.numero, 64.sp)
+                    if (v.decompte.isNotEmpty()) MotAnime(v.decompte, v.numero, 54.sp)
                     else MotAnime(if (v.signal.isEmpty()) "Prêt" else afficher(v.signal), v.numero, 30.sp)
                 }
             }
@@ -208,12 +207,17 @@ fun EcranChef(v: VueChef, a: ActionsChef, pageInitiale: Int = 0) {
                 Modifier.fillMaxWidth().verre(18.dp).padding(start = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    v.morceau?.let { listOf(it.titre, it.resume).filter(String::isNotEmpty).joinToString("  ·  ") }
-                        ?: "Aucun morceau lancé",
-                    Modifier.weight(1f), color = Color.White, fontSize = 15.sp,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis
-                )
+                Column(Modifier.weight(1f).padding(vertical = 5.dp)) {
+                    Text(
+                        v.morceau?.affichage ?: "Aucun morceau lancé", color = Color.White, fontSize = 15.sp,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
+                    val structure = v.morceau?.structure ?: ""
+                    if (structure.isNotEmpty()) Text(
+                        structure, color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
+                }
                 if (v.suivant != null) BoutonVerre(
                     "Suivant ›", 15.sp, Modifier.width(96.dp).height(40.dp), rayon = 18.dp, action = a::morceauSuivant
                 )
@@ -245,6 +249,10 @@ private fun PuceRole(texte: String, reponse: String?, choisi: Boolean, action: (
         if (reponse != null || choisi) 0.50f else 0.10f, 18.dp, action
     )
 }
+
+/** Le mot le plus long doit tenir sur une ligne du bouton. */
+private fun tailleMot(mot: String) =
+    (160f / mot.split(" ").maxOf { it.length }).coerceIn(9f, 16f).sp
 
 @Composable
 private fun Pages(v: VueChef, a: ActionsChef, pageInitiale: Int, modifier: Modifier) = Column(
@@ -284,7 +292,7 @@ private fun Pages(v: VueChef, a: ActionsChef, pageInitiale: Int, modifier: Modif
             ) {
                 items(v.mots) { mot ->
                     BoutonSignal(
-                        mot, 16.sp, Modifier.fillMaxWidth().height(64.dp), teintes(Famille.MOT).seconde, 0.30f,
+                        mot, tailleMot(mot), Modifier.fillMaxWidth().height(64.dp), teintes(Famille.MOT).seconde, 0.30f,
                         surLong = { a.retirerMot(mot) }
                     ) { a.envoyer(mot, it) }
                 }
@@ -299,7 +307,7 @@ private fun Pages(v: VueChef, a: ActionsChef, pageInitiale: Int, modifier: Modif
 @Composable
 fun EcranMusicien(
     connecte: Boolean, role: String, signal: String, numero: Int, decompte: String, etat: EtatScene,
-    maReponse: String?, repondre: (String) -> Unit, reprendre: () -> Unit, quitter: () -> Unit
+    structure: String, maReponse: String?, repondre: (String) -> Unit, reprendre: () -> Unit, quitter: () -> Unit
 ) {
     val temps = horloge()
     val f = if (connecte) famille(signal) else Famille.REPOS
@@ -313,11 +321,19 @@ fun EcranMusicien(
                 if (connecte) "$role · connecté" else "Recherche de la scène…",
                 teintes(if (connecte) Famille.RELANCE else Famille.NUANCE).vive, "Quitter", quitter
             )
-            if (connecte && etat.morceau.isNotEmpty()) Text(
-                etat.morceau, Modifier.fillMaxWidth().padding(top = 12.dp),
-                color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center,
-                maxLines = 2, overflow = TextOverflow.Ellipsis
-            )
+            if (connecte && etat.morceau.isNotEmpty()) Column(
+                Modifier.fillMaxWidth().padding(top = 8.dp).verre(20.dp, Nuit, 0.28f).padding(10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    etat.morceau, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Medium,
+                    textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis
+                )
+                if (structure.isNotEmpty()) Text(
+                    structure, color = Color.White.copy(alpha = 0.9f), fontSize = 15.sp,
+                    textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis
+                )
+            }
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                 when {
                     !connecte -> Column(
